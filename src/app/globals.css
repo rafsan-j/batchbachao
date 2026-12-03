@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-surface: #F2F5F7;
+  --card-surface: #FFFFFF;
+  --border-neutral: #E2E8F0;
+  --ink-primary: #0F1720;
+  --ink-secondary: #5C6672;
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html, body {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  font-feature-settings: "tnum" 1;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.press-tactile {
+  transition: transform 160ms var(--ease-out-expo), background-color 160ms ease, border-color 160ms ease;
+}
+
+.press-tactile:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press-tactile {
+    transition: none;
+  }
+  .press-tactile:active {
+    transform: none;
+  }
+}
