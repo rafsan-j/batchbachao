@@ -1,338 +1,644 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
-  Ban,
   CheckCircle2,
+  Clock,
+  Compass,
+  Copy,
   Cpu,
-  FileSpreadsheet,
   FileText,
-  Layers,
   MapPin,
-  Package,
-  TrendingUp,
+  Menu,
+  MessageSquareShare,
+  Printer,
+  Send,
+  SlidersHorizontal,
+  Upload,
 } from 'lucide-react';
 import {
+  DEPARTURE_OPTIONS,
+  DIVISIONS,
   INITIAL_BATCHES,
-  SHOCK_PROFILES,
+  SCALE_MODES,
+  SHOCKS,
+  SNAPSHOT_DATE,
   computeShockedAllocations,
+  type ApprovalStatus,
+  type BatchItem,
   type CityKey,
+  type ScaleKey,
   type ShockKey,
 } from '@/data/fixtures';
-import BanglaChallanModal from '@/components/BanglaChallanModal';
-import AiAuditDrawer from '@/components/AiAuditDrawer';
+import QuantileChart from '@/components/QuantileChart';
+const AuditCharts = dynamic(() => import('@/components/AuditCharts'), {
+  ssr: false,
+  loading: () => <div className="flex h-[260px] items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-500">Loading FreshRetailNet-50K Benchmarks...</div>,
+});
+const CsvImportModal = dynamic(() => import('@/components/CsvImportModal'), { ssr: false });
 
 const RouteMap = dynamic(() => import('@/components/RouteMap'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-[340px] w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
-      Loading Dhaka / Sylhet Route Map...
-    </div>
-  ),
+  loading: () => <div className="flex h-[360px] items-center justify-center bg-zinc-100 text-xs text-zinc-500">Loading 8-Division Bangladesh Beat Map...</div>,
 });
 
-export default function DepotCommandCenter() {
+type ViewKey = 'dispatch' | 'simulator' | 'audit' | 'challan';
+
+interface SliderItem {
+  id: string;
+  label: string;
+  val: number;
+  setter: (n: number) => void;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+}
+
+export default function BatchBachaoOS() {
+  const [batches, setBatches] = useState<BatchItem[]>(INITIAL_BATCHES);
+  const [view, setView] = useState<ViewKey>('dispatch');
   const [city, setCity] = useState<CityKey>('dhaka');
   const [shock, setShock] = useState<ShockKey>('normal');
-  const [selectedBatchId, setSelectedBatchId] = useState<string>(INITIAL_BATCHES[0].batchLotId);
-  const [challanOpen, setChallanOpen] = useState(false);
-  const [auditOpen, setAuditOpen] = useState(false);
-  const [csvNotice, setCsvNotice] = useState<string | null>(null);
+  const [departureOffset, setDepartureOffset] = useState<number>(0);
+  const [scaleMode, setScaleMode] = useState<ScaleKey>('batch');
+  const [batchId, setBatchId] = useState<string>(INITIAL_BATCHES[0].id);
+  const [selectedOutletId, setSelectedOutletId] = useState<string | null>(null);
+  const [approvals, setApprovals] = useState<Record<string, ApprovalStatus>>({});
+  const [auditTrail, setAuditTrail] = useState<string[]>([
+    '06:45 AM · System loaded deterministic 8-Division Bangladesh morning beat fixtures (2026-12-04).',
+  ]);
+  const [csvOpen, setCsvOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const cityBatches = useMemo(() => INITIAL_BATCHES.filter((b) => b.city === city), [city]);
+  // What-If Lab state
+  const [labQty, setLabQty] = useState(140);
+  const [labDte, setLabDte] = useState(2);
+  const [labP50, setLabP50] = useState(95);
+  const [labRet, setLabRet] = useState(60);
+  const [labDisc, setLabDisc] = useState(10);
 
-  const activeBatch = useMemo(() => {
-    return cityBatches.find((b) => b.batchLotId === selectedBatchId) || cityBatches[0];
-  }, [cityBatches, selectedBatchId]);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
-  const allocations = useMemo(() => computeShockedAllocations(activeBatch, shock), [activeBatch, shock]);
+  function notify(msg: string) {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2400);
+  }
+
+  const cityBatches = useMemo(() => batches.filter((b) => b.city === city), [batches, city]);
+  const batch = useMemo(() => cityBatches.find((b) => b.id === batchId) || cityBatches[0], [cityBatches, batchId]);
+
+  const { allocations: allocs, heldAtDepot } = useMemo(
+    () => computeShockedAllocations(batch, shock, departureOffset),
+    [batch, shock, departureOffset]
+  );
 
   const summary = useMemo(() => {
-    const moved = allocations.reduce((s, a) => s + a.assignedRegular + a.assignedClearance, 0);
-    const recovery = allocations
-      .filter((a) => a.decision !== 'BLOCK MOVE')
-      .reduce((s, a) => s + a.netRecoveryBdt, 0);
-    const blockedCount = allocations.filter((a) => a.decision === 'BLOCK MOVE').length;
-    const kgSaved = Math.round(moved * 0.38);
-    return { moved, recovery, blockedCount, kgSaved };
-  }, [allocations]);
+    const moved = allocs.reduce((s, a) => s + a.reg + a.clr, 0);
+    const recovery = allocs
+      .filter((a) => a.decision !== 'BLOCK MOVE' && a.decision !== 'BLOCKED: CUTOFF MISSED')
+      .reduce((s, a) => s + a.recovery, 0);
+    const blocked = allocs.filter((a) => a.decision === 'BLOCK MOVE' || a.decision === 'BLOCKED: CUTOFF MISSED').length;
+    const kg = Number((moved * batch.unitWeightKg).toFixed(1));
+    const scaleFactor = SCALE_MODES[scaleMode].factor;
+    const scaledRecovery = Math.round(recovery * scaleFactor);
+    const scaledKg = Math.round(kg * scaleFactor);
+    const scaledCo2 = Math.round(scaledKg * 2.5);
+    return { moved, recovery, blocked, kg, scaledRecovery, scaledKg, scaledCo2 };
+  }, [allocs, batch.unitWeightKg, scaleMode]);
 
-  function handleCityChange(nextCity: CityKey) {
-    setCity(nextCity);
-    const first = INITIAL_BATCHES.find((b) => b.city === nextCity);
-    if (first) setSelectedBatchId(first.batchLotId);
+  const currentApproval: ApprovalStatus = approvals[batch.id] || 'pending';
+
+  function advanceApproval() {
+    const next: ApprovalStatus = currentApproval === 'pending' ? 'approved' : currentApproval === 'approved' ? 'dispatched' : 'pending';
+    setApprovals((prev) => ({ ...prev, [batch.id]: next }));
+    const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setAuditTrail((prev) => [`${stamp} · Supervisor marked ${batch.id} as ${next.toUpperCase()} (${shock}, offset ${departureOffset}m).`, ...prev].slice(0, 8));
+    notify(`Batch ${batch.id} marked ${next.toUpperCase()}`);
+  }
+
+  const labOut = useMemo(() => {
+    const mult = SHOCKS[shock].mult;
+    const tp = batch.tpBdt;
+    const dp = batch.dpBdt;
+    const clrPrice = tp * (1 - labDisc / 100);
+    const writeOff = tp * (1 - labRet / 100);
+    const adjP50 = Math.round(labP50 * mult);
+    const adjQ10 = Math.max(5, Math.round(adjP50 * 0.72));
+    const clrCap = Math.round(adjP50 * 0.45);
+    let xReg = Math.min(labQty, adjP50);
+    let zClr = labDte <= 2 && labQty > xReg ? Math.min(labQty - xReg, clrCap) : 0;
+    const moved = xReg + zClr;
+    const expReg = Math.min(xReg, adjQ10) * 0.25 + Math.min(xReg, adjP50) * 0.5 + Math.min(xReg, Math.round(adjP50 * 1.25)) * 0.25;
+    const expClr = Math.min(zClr, Math.round(clrCap * 0.75)) * 0.25 + Math.min(zClr, clrCap) * 0.75;
+    const deltaPi = Math.round(expReg * (tp - dp + writeOff) + expClr * (clrPrice - dp + writeOff) - moved * 3.0 - 120);
+    const downPct = moved > 0 ? Math.min(100, Math.round(((Math.min(xReg, adjQ10) + Math.min(zClr, Math.round(clrCap * 0.75))) / moved) * 100)) : 0;
+
+    if (labDte === 1 && shock === 'hartal') {
+      return {
+        decision: 'BLOCK MOVE', badge: 'bg-rose-600', xReg: 0, zClr: 0, deltaPi, downPct,
+        reason: `Hard Operational Block: 1-day DTE combined with Hartal disruption triggers automatic depot hold regardless of point forecast.`
+      };
+    }
+    if (deltaPi < 150 || downPct < 60) {
+      return {
+        decision: 'BLOCK MOVE', badge: 'bg-rose-600', xReg: 0, zClr: 0, deltaPi, downPct,
+        reason: `Blocked under ${shock.toUpperCase()} (${mult}x): net recovery (৳${deltaPi}) or q10 sell-through (${downPct}%) fails safety floor.`
+      };
+    }
+    if (zClr > 0) {
+      return {
+        decision: 'DUAL-CHANNEL CLEAR', badge: 'bg-blue-600', xReg, zClr, deltaPi, downPct,
+        reason: `Splits ${xReg} regular packs (৳${tp} TP) + ${zClr} clearance packs (${labDisc}% off TP) to avoid ৳${writeOff.toFixed(2)}/pack expiry write-off.`
+      };
+    }
+    return {
+      decision: 'ALLOCATE', badge: 'bg-emerald-600', xReg, zClr: 0, deltaPi, downPct,
+      reason: `Full-margin dispatch: regular velocity absorbs ${xReg} packs at ৳${tp} TP with ${downPct}% q10 confidence before ${labDte}d cutoff.`
+    };
+  }, [batch.tpBdt, batch.dpBdt, labQty, labDte, labP50, labRet, labDisc, shock]);
+
+  const sliders: SliderItem[] = [
+    { id: 'sl-qty', label: 'Batch Stock on Hand (Q_b)', val: labQty, setter: setLabQty, min: 20, max: 260, step: 10, unit: ' packs' },
+    { id: 'sl-dte', label: 'Days to Expiry (DTE_b)', val: labDte, setter: setLabDte, min: 1, max: 5, step: 1, unit: ' days' },
+    { id: 'sl-p50', label: 'Outlet Regular P50 Demand', val: labP50, setter: setLabP50, min: 15, max: 200, step: 5, unit: ' packs' },
+    { id: 'sl-ret', label: 'Brand Return-Credit Rate', val: labRet, setter: setLabRet, min: 30, max: 80, step: 5, unit: '%' },
+    { id: 'sl-disc', label: 'Clearance Discount (% off TP)', val: labDisc, setter: setLabDisc, min: 5, max: 20, step: 1, unit: '%' },
+  ];
+
+  const banglaChallanText =
+    `BatchBachao ডেইলি চালান (${batch.depotId}) [${currentApproval.toUpperCase()}]\n` +
+    `পণ্য: ${batch.skuName} | ব্যাচ: ${batch.id} | মেয়াদ: ${batch.expDate}\n` +
+    allocs
+      .filter((a) => a.decision !== 'BLOCK MOVE' && a.decision !== 'BLOCKED: CUTOFF MISSED')
+      .map((r) => `- ${r.nameBn} (${r.beat}): ${r.reg + r.clr} প্যাক [${r.offer}] (ETA ${r.etaLabel})`)
+      .join('\n') +
+    `\nমোট বরাদ্দ: ${summary.moved} প্যাক (${summary.kg} kg) | ডিপোতে সংরক্ষিত: ${heldAtDepot} প্যাক | নিট উদ্ধার: ৳${summary.recovery}`;
+
+  function copyBanglaChallan() {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(banglaChallanText).then(() => notify('Bangla SR Challan copied to clipboard')).catch(() => notify('Copy failed'));
+    }
   }
 
   return (
-    <div className="min-h-screen bg-[#F2F5F7] text-[#0F1720]">
-      {/* Top Operations Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 font-mono text-sm font-bold text-white">
-              BB
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-slate-900">BatchBachao</span>
-                <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                  SDG 12.3 · Round 1 Static Prototype
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">Depot-to-Outlet Pre-Expiry Allocation &amp; Return-Claim Console</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* City Switcher */}
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
-              {(['dhaka', 'sylhet'] as CityKey[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => handleCityChange(c)}
-                  className={`press-tactile rounded-md px-3 py-1 text-xs font-semibold capitalize ${
-                    city === c ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {c} Hub
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setCsvNotice('Round 1 Static Preview: Live TallyPrime / SalesLead CSV ingestion activates Dec 11 at 12:00 PM.')}
-              className="press-tactile inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
-              CSV Drop-In
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAuditOpen(true)}
-              className="press-tactile inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Cpu className="h-3.5 w-3.5 text-emerald-700" />
-              AI Audit
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setChallanOpen(true)}
-              className="press-tactile inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              Bangla SR Challan
-            </button>
-          </div>
+    <div className="flex min-h-screen flex-col lg:flex-row bg-white text-[#09090B]">
+      {toast && (
+        <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#09090B] px-3.5 py-2.5 text-xs font-medium text-white shadow-lg print:hidden">
+          {toast}
         </div>
-      </header>
+      )}
 
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-        {csvNotice && (
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-700">
-            <span>{csvNotice}</span>
-            <button type="button" onClick={() => setCsvNotice(null)} className="font-semibold text-slate-500 hover:text-slate-900">
-              Dismiss
+      {/* Left Rail */}
+      <aside className="w-full shrink-0 border-b border-zinc-200 bg-[#FAFAFA] lg:w-64 lg:border-b-0 lg:border-r flex flex-col justify-between print:hidden">
+        <div>
+          <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#09090B] font-display text-xs font-extrabold text-white">BB</div>
+              <div>
+                <div className="font-display text-sm font-bold text-zinc-950 leading-none">BatchBachao</div>
+                <div className="mt-1 text-[11px] font-medium text-zinc-500 leading-none">Depot Allocation OS</div>
+              </div>
+            </div>
+            <button type="button" onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-700" aria-label="Toggle Menu">
+              <Menu className="h-4 w-4" />
             </button>
           </div>
-        )}
 
-        {/* Shock Simulator Bar */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className={`${mobileOpen ? 'block' : 'hidden'} lg:block px-3 py-4 space-y-5`}>
             <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                <Activity className="h-4 w-4 text-blue-700" />
-                Live Bangladesh Demand Shock Simulator
+              <div className="flex items-center justify-between px-2.5 mb-1.5">
+                <span className="text-[11px] font-semibold text-zinc-500">8-Division Hub Network</span>
+                <span className="font-mono text-[10px] text-emerald-700 font-semibold">BD Wide</span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">{SHOCK_PROFILES[shock].note}</p>
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-zinc-200 bg-zinc-100/80 p-1">
+                {DIVISIONS.map((d) => (
+                  <button
+                    key={d.key}
+                    type="button"
+                    onClick={() => {
+                      setCity(d.key);
+                      const first = batches.find((b) => b.city === d.key);
+                      if (first) setBatchId(first.id);
+                      setSelectedOutletId(null);
+                    }}
+                    className={`tactile rounded-md px-2 py-1 text-[11px] font-semibold text-left truncate flex items-center justify-between ${
+                      city === d.key ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    <span className="truncate">{d.label}</span>
+                    {d.pilot && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" title="Pilot hub" />}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(Object.keys(SHOCK_PROFILES) as ShockKey[]).map((key) => (
+
+            <nav className="space-y-1">
+              <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-zinc-500">Workspace</div>
+              {([
+                ['dispatch', 'Dispatch Command', Compass],
+                ['simulator', 'MILP What-If Lab', SlidersHorizontal],
+                ['audit', 'AI & Benchmark Audit', Cpu],
+                ['challan', 'Bangla SR Challan', FileText],
+              ] as const).map(([key, label, Icon]) => (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setShock(key)}
-                  className={`press-tactile rounded-lg border px-3 py-1.5 text-xs font-semibold ${
-                    shock === key
-                      ? 'border-blue-700 bg-blue-700 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  onClick={() => { setView(key); setMobileOpen(false); }}
+                  className={`tactile flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold ${
+                    view === key ? 'bg-[#09090B] text-white' : 'text-zinc-700 hover:bg-zinc-200/60'
                   }`}
                 >
-                  {SHOCK_PROFILES[key].label}
+                  <Icon className={`h-4 w-4 ${view === key ? 'text-emerald-400' : ''}`} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div>
+              <div className="flex items-center justify-between px-2.5 mb-1.5">
+                <span className="text-[11px] font-semibold text-zinc-500">Expiring Batches (&lt;96h)</span>
+                <span className="font-mono text-[11px] text-zinc-600">{cityBatches.length}</span>
+              </div>
+              <div className="space-y-1.5">
+                {cityBatches.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => { setBatchId(b.id); setSelectedOutletId(null); setMobileOpen(false); }}
+                    className={`tactile w-full rounded-lg border px-2.5 py-2 text-left ${
+                      b.id === batch.id ? 'border-zinc-900 bg-white shadow-sm' : 'border-zinc-200 bg-transparent hover:bg-zinc-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-semibold text-zinc-900 truncate">{b.skuName}</span>
+                      <span className={`shrink-0 font-mono text-[10px] font-semibold ${b.dteDays <= 2 ? 'text-rose-600' : 'text-amber-700'}`}>{b.dteDays}d</span>
+                    </div>
+                    <div className="mt-0.5 flex justify-between font-mono text-[10px] text-zinc-500">
+                      <span>{b.id}</span>
+                      <span>{b.qtyOnHand} pcs</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="hidden lg:block border-t border-zinc-200 px-5 py-3.5 text-[11px] text-zinc-600 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-zinc-900">UN SDG Target 12.3</span>
+            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium"><span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />Round 1 Static</span>
+          </div>
+          <p className="leading-relaxed">Snapshot {SNAPSHOT_DATE}. Live LightGBM + SciPy MILP activates Dec 11.</p>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white/95 px-6 py-3.5 backdrop-blur print:hidden">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="font-display text-lg font-bold text-zinc-950 truncate">
+                {view === 'dispatch' ? 'Dispatch Command' : view === 'simulator' ? 'MILP What-If Lab' : view === 'audit' ? 'AI & Benchmark Audit' : 'Bangla SR Challan'}
+              </h1>
+              <span className="hidden sm:inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-600">
+                {batch.id} · {batch.dteDays}d left
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 truncate">{batch.depotName} · MRP ৳{batch.mrpBdt} / TP ৳{batch.tpBdt} · Held at depot: {heldAtDepot} pcs</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100/80 p-0.5" role="group" aria-label="Demand shock mode">
+              {(Object.keys(SHOCKS) as ShockKey[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setShock(k)}
+                  className={`tactile rounded-md px-2.5 py-1 text-xs font-semibold ${shock === k ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'}`}
+                >
+                  {SHOCKS[k].label}
                 </button>
               ))}
             </div>
+            <button type="button" onClick={() => setView('challan')} className="tactile inline-flex items-center gap-1.5 rounded-lg bg-[#09090B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800">
+              <Send className="h-3.5 w-3.5 text-emerald-400" /> Dispatch Challan
+            </button>
           </div>
-        </section>
+        </header>
 
-        {/* KPI Strip */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Batch Net Recovery (ΔΠ)</span>
-              <TrendingUp className="h-4 w-4 text-emerald-700" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-              ৳{summary.recovery.toLocaleString()}
-            </div>
-            <div className="mt-1 text-xs text-emerald-700">vs. 40% unrecovered expiry write-off</div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Regional Hub Monthly Target</span>
-              <Layers className="h-4 w-4 text-blue-700" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">৳4.20 Lakh</div>
-            <div className="mt-1 text-xs text-slate-500">Modeled across 14 active van beats</div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Edible Food Diverted (SDG 12.3)</span>
-              <Package className="h-4 w-4 text-emerald-700" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-              {summary.moved} packs ({summary.kgSaved} kg)
-            </div>
-            <div className="mt-1 text-xs text-slate-500">Active batch · {activeBatch.dteDays}d to expiry</div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Unprofitable Moves Blocked</span>
-              <Ban className="h-4 w-4 text-rose-700" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-              {summary.blockedCount} {summary.blockedCount === 1 ? 'outlet' : 'outlets'}
-            </div>
-            <div className="mt-1 text-xs text-rose-700">Protected by q10 &ge; 60% floor</div>
-          </div>
-        </section>
-
-        {/* Main Operations Grid */}
-        <section className="grid gap-5 lg:grid-cols-12">
-          {/* Left: At-Risk Batch Queue */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-bold text-slate-900">At-Risk Depot Batches (&lt;96h)</h2>
-                <span className="font-mono text-[11px] text-slate-500">{cityBatches.length} active</span>
+        {view === 'dispatch' && (
+          <div>
+            {/* Scale Switcher + Van Departure Delay Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-[#FAFAFA] px-6 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 font-semibold text-zinc-700"><Clock className="h-3.5 w-3.5 text-amber-700" /> Van Departure:</span>
+                {DEPARTURE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.offsetMin}
+                    type="button"
+                    onClick={() => setDepartureOffset(opt.offsetMin)}
+                    className={`tactile rounded-md border px-2 py-1 font-mono text-[11px] font-medium ${
+                      departureOffset === opt.offsetMin ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <div className="space-y-2.5">
-                {cityBatches.map((b) => {
-                  const selected = b.batchLotId === activeBatch.batchLotId;
-                  return (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-zinc-500">SDG 12.3 Scope:</span>
+                {(Object.keys(SCALE_MODES) as ScaleKey[]).map((sk) => (
+                  <button
+                    key={sk}
+                    type="button"
+                    onClick={() => setScaleMode(sk)}
+                    className={`tactile rounded-md px-2 py-1 text-[11px] font-semibold ${
+                      scaleMode === sk ? 'bg-emerald-700 text-white' : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {SCALE_MODES[sk].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Clean gap-px KPI Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-zinc-200 border-b border-zinc-200">
+              <div className="bg-white px-6 py-4">
+                <div className="text-xs font-medium text-zinc-500">Net Recovery ({SCALE_MODES[scaleMode].label})</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-zinc-950 tabular-nums">৳{summary.scaledRecovery.toLocaleString()}</div>
+                <div className="mt-0.5 text-[11px] font-medium text-emerald-700">{SCALE_MODES[scaleMode].desc}</div>
+              </div>
+              <div className="bg-white px-6 py-4">
+                <div className="text-xs font-medium text-zinc-500">Edible Food Diverted (SDG 12.3)</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-zinc-950 tabular-nums">{summary.scaledKg.toLocaleString()} kg</div>
+                <div className="mt-0.5 text-[11px] text-zinc-500">~{summary.scaledCo2.toLocaleString()} kg CO2e avoided (2.5x proxy)</div>
+              </div>
+              <div className="bg-white px-6 py-4">
+                <div className="text-xs font-medium text-zinc-500">Active Batch Allocation</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-zinc-950 tabular-nums">{summary.moved} / {batch.qtyOnHand} pcs</div>
+                <div className="mt-0.5 text-[11px] text-zinc-500">Held at depot: {heldAtDepot} pcs · {summary.kg} kg</div>
+              </div>
+              <div className="bg-white px-6 py-4">
+                <div className="text-xs font-medium text-zinc-500">Routes Blocked (Safety + Cutoff)</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-rose-600 tabular-nums">{summary.blocked} {summary.blocked === 1 ? 'outlet' : 'outlets'}</div>
+                <div className="mt-0.5 text-[11px] text-zinc-500">q10 &ge; 60% floor &amp; 2h cutoff buffer</div>
+              </div>
+            </div>
+
+            <div className="grid lg:grid-cols-12 border-b border-zinc-200">
+              <div className="lg:col-span-7 border-b lg:border-b-0 lg:border-r border-zinc-200">
+                <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-3 bg-[#FAFAFA]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900">
+                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{batch.depotName} → Active Beat Arcs ({city.toUpperCase()})</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] font-medium text-zinc-600">
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-600" />Allocate</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-600" />Clearance</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-600" />Cutoff</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose-600" />Blocked</span>
+                  </div>
+                </div>
+                <RouteMap batch={batch} allocations={allocs} selectedOutletId={selectedOutletId} />
+                <div className="border-t border-zinc-200 px-6 py-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-zinc-950">Recovered P50 &amp; q10 Downside Demand vs. Naive Censored DMS</h2>
+                      <p className="text-xs text-zinc-500">{SHOCKS[shock].note}</p>
+                    </div>
+                    <span className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-700">{SHOCKS[shock].badge}</span>
+                  </div>
+                  <QuantileChart allocations={allocs} />
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 flex flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-6 py-3 bg-[#FAFAFA]">
+                  <span className="text-xs font-semibold text-zinc-900">MILP Outlet Allocation Ledger</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setCsvOpen(true)} className="tactile inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-zinc-50">
+                      <Upload className="h-3 w-3" /> Tally CSV
+                    </button>
                     <button
-                      key={b.batchLotId}
                       type="button"
-                      onClick={() => setSelectedBatchId(b.batchLotId)}
-                      className={`press-tactile w-full rounded-xl border p-3.5 text-left ${
-                        selected
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-slate-50/70 text-slate-900 hover:bg-slate-100'
+                      onClick={advanceApproval}
+                      className={`tactile inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold text-white ${
+                        currentApproval === 'pending' ? 'bg-emerald-700 hover:bg-emerald-800' : currentApproval === 'approved' ? 'bg-blue-700 hover:bg-blue-800' : 'bg-zinc-700 hover:bg-zinc-800'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold truncate">{b.skuName}</span>
-                        <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                            selected ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-100 text-amber-900'
-                          }`}
-                        >
-                          {b.dteDays}d left
+                      <CheckCircle2 className="h-3 w-3" />
+                      {currentApproval === 'pending' ? 'Approve Pick List' : currentApproval === 'approved' ? 'Mark Dispatched' : 'Dispatched ✓'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-zinc-200 flex-1">
+                  {allocs.map((a) => (
+                    <div
+                      key={a.id}
+                      onClick={() => setSelectedOutletId(a.id)}
+                      className={`cursor-pointer px-6 py-4 space-y-2 transition ${selectedOutletId === a.id ? 'bg-emerald-50/40' : 'hover:bg-zinc-50/70'}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-zinc-950 truncate">{a.nameEn} <span className="font-normal text-xs text-zinc-500">{a.nameBn}</span></div>
+                          <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{a.beat} · ETA {a.etaLabel} (Cutoff {a.cutoffLabel}) · q10 {a.q10SellThroughPct}%</div>
+                        </div>
+                        <span className={`shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                          a.decision === 'ALLOCATE'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : a.decision === 'DUAL-CHANNEL CLEAR'
+                            ? 'bg-blue-50 text-blue-800 border-blue-200'
+                            : a.decision === 'BLOCKED: CUTOFF MISSED'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-rose-50 text-rose-800 border-rose-200'
+                        }`}>{a.decision}</span>
+                      </div>
+                      <p className="text-xs text-zinc-600 leading-relaxed">{a.rationale}</p>
+                      <div className="flex items-center justify-between pt-1 font-mono text-xs tabular-nums">
+                        <span className="text-zinc-700">Reg <strong>{a.reg}</strong> · Clr <strong>{a.clr}</strong> <span className="text-zinc-500">({a.offer})</span></span>
+                        <span className={a.decision.startsWith('BLOCK') ? 'text-rose-600 font-semibold' : 'text-emerald-700 font-semibold'}>
+                          {a.decision.startsWith('BLOCK') ? 'BLOCKED' : `+৳${a.recovery.toLocaleString()}`}
                         </span>
                       </div>
-                      <div className={`mt-1.5 flex items-center justify-between font-mono text-[11px] tabular-nums ${selected ? 'text-slate-300' : 'text-slate-500'}`}>
-                        <span>{b.batchLotId} · {b.qtyOnHand} pcs</span>
-                        <span>TP ৳{b.tpBdt} · Ret {Math.round(b.returnCreditPct * 100)}%</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Outlet Decisions for Active Batch */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-              <h3 className="text-sm font-bold text-slate-900">MILP Outlet Allocation Decisions</h3>
-              {allocations.map((a) => (
-                <div key={a.outletId} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">{a.nameEn} <span className="font-normal text-slate-500">({a.nameBn})</span></div>
-                      <div className="text-[11px] text-slate-500">{a.beat} · P50: {a.p50Demand} · q10: {a.q10SellThroughPct}%</div>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold text-white ${
-                        a.decision === 'ALLOCATE'
-                          ? 'bg-emerald-700'
-                          : a.decision === 'DUAL-CHANNEL CLEAR'
-                          ? 'bg-blue-700'
-                          : 'bg-rose-700'
-                      }`}
-                    >
-                      {a.decision}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{a.rationale}</p>
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-200/80 font-mono text-[11px] tabular-nums">
-                    <span className="text-slate-700">
-                      Reg: <strong>{a.assignedRegular}</strong> · Clr: <strong>{a.assignedClearance}</strong> ({a.clearanceOffer})
-                    </span>
-                    <span className={a.decision === 'BLOCK MOVE' ? 'text-rose-700 font-semibold' : 'text-emerald-700 font-semibold'}>
-                      {a.decision === 'BLOCK MOVE' ? 'BLOCKED' : `+৳${a.netRecoveryBdt.toLocaleString()}`}
-                    </span>
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {/* Right: Live Route Map */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-emerald-700" />
-                  <h2 className="text-sm font-bold text-slate-900">
-                    {activeBatch.depotName} → Beat Allocation Map ({city.toUpperCase()})
-                  </h2>
+                {/* Supervisor Audit Trail */}
+                <div className="border-t border-zinc-200 bg-[#FAFAFA] px-6 py-3">
+                  <div className="text-[11px] font-semibold text-zinc-600 mb-1">Supervisor Audit Log</div>
+                  <ul className="space-y-1 font-mono text-[10px] text-zinc-500">
+                    {auditTrail.slice(0, 3).map((entry, idx) => (
+                      <li key={idx} className="truncate">{entry}</li>
+                    ))}
+                  </ul>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
-                  <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-700" /> Allocate</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-blue-700" /> Clearance</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose-700" /> Blocked</span>
-                </div>
-              </div>
-              <RouteMap batch={activeBatch} allocations={allocations} />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  Click any outlet marker to inspect beat velocity &amp; dispatch quantities.
-                </span>
-                <span className="font-mono text-[11px]">Shock: {SHOCK_PROFILES[shock].badge}</span>
               </div>
             </div>
           </div>
-        </section>
-      </main>
+        )}
 
-      <BanglaChallanModal
-        open={challanOpen}
-        onClose={() => setChallanOpen(false)}
-        batch={activeBatch}
-        allocations={allocations}
-        shock={shock}
+        {view === 'simulator' && (
+          <div className="p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 max-w-4xl">
+              <div>
+                <h2 className="font-display text-xl font-bold text-zinc-950">Interactive Dual-Channel MILP Economics Lab</h2>
+                <p className="mt-1 text-sm text-zinc-600">Calibrated live to <strong>{batch.skuName}</strong> (TP ৳{batch.tpBdt}, DP ৳{batch.dpBdt}, handling ৳3/pack).</p>
+              </div>
+              <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-xs font-semibold text-blue-800">
+                Active Shock: {SHOCKS[shock].label} ({SHOCKS[shock].mult}x)
+              </span>
+            </div>
+            <div className="grid gap-8 lg:grid-cols-12 border-t border-zinc-200 pt-6">
+              <div className="lg:col-span-5 space-y-5">
+                {sliders.map((s) => (
+                  <div key={s.id}>
+                    <div className="flex justify-between text-xs font-semibold text-zinc-800">
+                      <label htmlFor={s.id}>{s.label}</label>
+                      <span className="font-mono tabular-nums">{s.val}{s.unit}</span>
+                    </div>
+                    <input id={s.id} type="range" min={s.min} max={s.max} step={s.step} value={s.val} onChange={(e) => s.setter(Number(e.target.value))} className="mt-2 w-full" />
+                  </div>
+                ))}
+              </div>
+              <div className="lg:col-span-7 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+                  <div>
+                    <div className="text-xs font-medium text-zinc-500">Solver Decision Output</div>
+                    <div className="mt-0.5 font-mono text-3xl font-bold text-zinc-950 tabular-nums">{labOut.deltaPi >= 0 ? `+৳${labOut.deltaPi.toLocaleString()}` : `-৳${Math.abs(labOut.deltaPi).toLocaleString()}`}</div>
+                  </div>
+                  <span className={`rounded-md px-3 py-1.5 font-mono text-xs font-semibold text-white ${labOut.badge}`}>{labOut.decision}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-4 border-b border-zinc-200 pb-4 font-mono tabular-nums">
+                  <div><div className="font-sans text-xs text-zinc-500">Regular (x*)</div><div className="mt-1 text-lg font-semibold">{labOut.xReg} pcs</div></div>
+                  <div><div className="font-sans text-xs text-zinc-500">Clearance (z*)</div><div className="mt-1 text-lg font-semibold text-blue-700">{labOut.zClr} pcs</div></div>
+                  <div><div className="font-sans text-xs text-zinc-500">q10 Sell-Through</div><div className="mt-1 text-lg font-semibold text-emerald-700">{labOut.downPct}%</div></div>
+                </div>
+                <p className="text-xs sm:text-sm text-zinc-700 leading-relaxed bg-zinc-50 border border-zinc-200 rounded-lg p-4">{labOut.reason}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === 'audit' && (
+          <div className="p-6 space-y-6">
+            <div className="max-w-3xl">
+              <h2 className="font-display text-xl font-bold text-zinc-950">Why BatchBachao Is Not an AI Wrapper</h2>
+              <p className="mt-1 text-sm text-zinc-600">Grounded in <strong>Dingdong-Inc/FreshRetailNet-50K</strong> (CC BY 4.0, 4.5M train + 350K eval = 4.85M rows, <code>arXiv:2505.16319</code>) and KUET&apos;s Oct 2026 perishable clearance framework (<em>Cleaner Engineering &amp; Technology</em> 34, 101310).</p>
+            </div>
+            <AuditCharts />
+            <div className="grid gap-4 sm:grid-cols-3 border-t border-zinc-200 pt-6 text-xs">
+              <div className="space-y-1.5">
+                <div className="font-mono font-semibold text-emerald-700">STAGE 01 · IMPUTATION</div>
+                <div className="font-display text-sm font-bold text-zinc-950">LightGBM Censored Recovery</div>
+                <p className="text-zinc-600 leading-relaxed">Trained strictly on uncensored hours (<code>hours_stock_status == 0</code>). Reconstructs OOS demand monotonically via <code>max(y_obs, f_imp(z))</code>.</p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-mono font-semibold text-blue-700">STAGE 02 · UNCERTAINTY</div>
+                <div className="font-display text-sm font-bold text-zinc-950">Non-Crossing Quantiles + Shocks</div>
+                <p className="text-zinc-600 leading-relaxed">Three quantile models (<code>q10 / q50 / q90</code>) adjusted by bounded Bangladesh shock multipliers <code>[0.50, 2.00]</code> over remaining DTE.</p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-mono font-semibold text-zinc-900">STAGE 03 · OPTIMIZATION</div>
+                <div className="font-display text-sm font-bold text-zinc-950">SciPy HiGHS Dual-Channel MILP</div>
+                <p className="text-zinc-600 leading-relaxed">Maximizes expected net contribution under strict stock conservation and 2-hour cutoff buffers—issuing explicit blocks on unprofitable moves.</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === 'challan' && (
+          <div className="p-6 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-5">
+              <div>
+                <div className="inline-flex flex-wrap items-center gap-2">
+                  <span className="font-display text-xl font-bold text-zinc-950">ডেইলি এসআর লোডশিট / চালান</span>
+                  <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800">মূসক ৬.৭ Ready</span>
+                  <span className="rounded border border-zinc-300 bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-800">
+                    {currentApproval === 'pending' ? 'খসড়া / DRAFT' : currentApproval === 'approved' ? 'অনুমোদিত / APPROVED' : 'ডিসপ্যাচড / DISPATCHED'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-zinc-600">ডিপো: {batch.depotName} ({batch.depotId}) · পণ্য: {batch.skuName} · ব্যাচ: {batch.id} · মেয়াদ: {batch.expDate}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <button type="button" onClick={copyBanglaChallan} className="tactile inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50">
+                  <Copy className="h-3.5 w-3.5" /> Copy Bangla
+                </button>
+                <button type="button" onClick={() => window.print()} className="tactile inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50">
+                  <Printer className="h-3.5 w-3.5" /> Print Challan
+                </button>
+                <a href={`https://wa.me/?text=${encodeURIComponent(banglaChallanText)}`} target="_blank" rel="noopener noreferrer" className="tactile inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
+                  <MessageSquareShare className="h-3.5 w-3.5" /> Send to SR WhatsApp
+                </a>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b-2 border-zinc-900 font-mono text-xs text-zinc-700">
+                    <th className="py-2.5 pr-4">দোকান / Outlet</th>
+                    <th className="py-2.5 pr-4">বিট ও সময় (ETA)</th>
+                    <th className="py-2.5 pr-4 text-right">নিয়মিত</th>
+                    <th className="py-2.5 pr-4 text-right">ক্লিয়ারেন্স</th>
+                    <th className="py-2.5 pr-4">ট্রেড অফার</th>
+                    <th className="py-2.5 text-right">নিট উদ্ধার</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200">
+                  {allocs.map((r) => (
+                    <tr key={r.id} className={r.decision.startsWith('BLOCK') ? 'bg-rose-50/40 text-zinc-400' : ''}>
+                      <td className="py-3 pr-4"><div className="font-semibold text-zinc-900">{r.nameBn}</div><div className="text-xs text-zinc-500">{r.nameEn}</div></td>
+                      <td className="py-3 pr-4 text-xs">{r.beat} · <span className="font-mono">{r.etaLabel}</span></td>
+                      <td className="py-3 pr-4 text-right font-mono font-semibold tabular-nums">{r.reg}</td>
+                      <td className="py-3 pr-4 text-right font-mono font-semibold text-blue-700 tabular-nums">{r.clr}</td>
+                      <td className="py-3 pr-4 text-xs">{r.offer}</td>
+                      <td className={`py-3 text-right font-mono font-semibold tabular-nums ${r.decision.startsWith('BLOCK') ? 'text-rose-600' : 'text-emerald-700'}`}>
+                        {r.decision.startsWith('BLOCK') ? 'স্থগিত (BLOCKED)' : `৳${r.recovery.toLocaleString()}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs text-zinc-700">
+              <span>Dispatched: <strong className="font-mono text-zinc-950">{summary.moved} / {batch.qtyOnHand} pcs</strong> ({summary.kg} kg) · Held at Depot: <strong className="font-mono">{heldAtDepot} pcs</strong></span>
+              <span>Projected Net Recovery: <strong className="font-mono text-emerald-700">৳{summary.recovery.toLocaleString()}</strong></span>
+            </div>
+
+            {/* Formal Print Signature Strip */}
+            <div className="grid grid-cols-2 gap-8 pt-8 text-xs text-zinc-600">
+              <div className="border-t border-zinc-400 pt-2">Depot Supervisor Signature &amp; Seal</div>
+              <div className="border-t border-zinc-400 pt-2 text-right">Sales Representative (SR) Receipt Signature</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <CsvImportModal
+        open={csvOpen}
+        onClose={() => setCsvOpen(false)}
+        onImport={(imported) => {
+          setBatches((prev) => [...imported, ...prev]);
+          setCity(imported[0].city);
+          setBatchId(imported[0].id);
+          setAuditTrail((prev) => [`Imported ${imported.length} batch(es) from Tally CSV (${imported.map((b) => b.id).join(', ')}).`, ...prev].slice(0, 8));
+          notify(`Imported ${imported.length} batch(es) into active queue`);
+        }}
       />
-
-      <AiAuditDrawer open={auditOpen} onClose={() => setAuditOpen(false)} />
     </div>
   );
 }

@@ -2,98 +2,117 @@
 
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import type { BatchItem, OutletAllocation } from '@/data/fixtures';
+import type { BatchItem, DecisionType, OutletAllocation } from '@/data/fixtures';
 
-interface RouteMapProps {
-  batch: BatchItem;
-  allocations: OutletAllocation[];
-}
-
-const DECISION_COLOR: Record<string, string> = {
-  'ALLOCATE': '#047857',
-  'DUAL-CHANNEL CLEAR': '#1D4ED8',
-  'BLOCK MOVE': '#BE123C',
+const COL: Record<DecisionType, string> = {
+  'ALLOCATE': '#059669',
+  'DUAL-CHANNEL CLEAR': '#2563EB',
+  'BLOCK MOVE': '#E11D48',
+  'BLOCKED: CUTOFF MISSED': '#D97706',
 };
 
-export default function RouteMap({ batch, allocations }: RouteMapProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+}
+
+export default function RouteMap({
+  batch,
+  allocations,
+  selectedOutletId,
+}: {
+  batch: BatchItem;
+  allocations: OutletAllocation[];
+  selectedOutletId: string | null;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const groupRef = useRef<L.LayerGroup | null>(null);
+  const markersRef = useRef<Record<string, L.CircleMarker>>({});
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, { zoomControl: true }).setView([batch.depotLat, batch.depotLng], 12);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    const el = ref.current;
+    if (!el || mapRef.current) return;
+    const m = L.map(el, { zoomControl: true }).setView([23.79, 90.39], 12);
+
+    const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri',
       maxZoom: 18,
-    }).addTo(map);
-    layerGroupRef.current = L.layerGroup().addTo(map);
-    mapRef.current = map;
+    });
+    let fellBack = false;
+    esri.on('tileerror', () => {
+      if (fellBack) return;
+      fellBack = true;
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; CARTO',
+        maxZoom: 18,
+      }).addTo(m);
+    });
+    esri.addTo(m);
+
+    groupRef.current = L.layerGroup().addTo(m);
+    mapRef.current = m;
+
+    const ro = new ResizeObserver(() => m.invalidateSize());
+    ro.observe(el);
 
     return () => {
-      map.remove();
+      ro.disconnect();
+      m.remove();
       mapRef.current = null;
-      layerGroupRef.current = null;
+      groupRef.current = null;
     };
   }, []);
 
   useEffect(() => {
-    const map = mapRef.current;
-    const group = layerGroupRef.current;
-    if (!map || !group) return;
-
-    group.clearLayers();
+    const m = mapRef.current;
+    const g = groupRef.current;
+    if (!m || !g) return;
+    g.clearLayers();
+    markersRef.current = {};
     const bounds: [number, number][] = [[batch.depotLat, batch.depotLng]];
 
-    // Depot origin marker
     L.circleMarker([batch.depotLat, batch.depotLng], {
-      radius: 9,
-      color: '#FFFFFF',
-      weight: 2.5,
-      fillColor: '#0F1720',
-      fillOpacity: 1,
+      radius: 8, color: '#FFFFFF', weight: 2.5, fillColor: '#09090B', fillOpacity: 1
     })
-      .bindPopup(`<strong>${batch.depotName}</strong><br/>Origin Depot · ${batch.depotId}`)
-      .addTo(group);
+      .bindPopup(`<strong>${escapeHtml(batch.depotName)}</strong><br/>Origin Depot · ${escapeHtml(batch.depotId)}`)
+      .addTo(g);
 
     allocations.forEach((a) => {
       bounds.push([a.lat, a.lng]);
-      const color = DECISION_COLOR[a.decision] || '#475569';
+      const col = COL[a.decision];
+      const isBlocked = a.decision === 'BLOCK MOVE' || a.decision === 'BLOCKED: CUTOFF MISSED';
+      L.polyline([[batch.depotLat, batch.depotLng], [a.lat, a.lng]], {
+        color: col,
+        weight: isBlocked ? 2 : 3.2,
+        dashArray: isBlocked ? '5 5' : undefined,
+        opacity: 0.9,
+      }).addTo(g);
 
-      L.polyline(
-        [
-          [batch.depotLat, batch.depotLng],
-          [a.lat, a.lng],
-        ],
-        {
-          color,
-          weight: a.decision === 'BLOCK MOVE' ? 2 : 3.5,
-          dashArray: a.decision === 'BLOCK MOVE' ? '6 6' : undefined,
-          opacity: a.decision === 'BLOCK MOVE' ? 0.65 : 0.9,
-        }
-      ).addTo(group);
-
-      L.circleMarker([a.lat, a.lng], {
-        radius: 8,
+      const marker = L.circleMarker([a.lat, a.lng], {
+        radius: selectedOutletId === a.id ? 10 : 7.5,
         color: '#FFFFFF',
         weight: 2,
-        fillColor: color,
-        fillOpacity: 0.95,
+        fillColor: col,
+        fillOpacity: 1,
       })
         .bindPopup(
-          `<strong>${a.nameEn}</strong> (${a.nameBn})<br/>` +
-            `<span style="color:${color};font-weight:700">${a.decision}</span> · ${a.assignedRegular + a.assignedClearance} packs<br/>` +
-            `Beat: ${a.beat} · q10: ${a.q10SellThroughPct}%`
+          `<strong>${escapeHtml(a.nameEn)}</strong> (${escapeHtml(a.nameBn)})<br/>` +
+            `<span style="color:${col};font-weight:700">${escapeHtml(a.decision)}</span> · ${a.reg + a.clr} pcs<br/>` +
+            `ETA ${escapeHtml(a.etaLabel)} (Cutoff ${escapeHtml(a.cutoffLabel)})`
         )
-        .addTo(group);
+        .addTo(g);
+      markersRef.current[a.id] = marker;
     });
 
-    if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
-    } else {
-      map.setView([batch.depotLat, batch.depotLng], 12);
-    }
-  }, [batch, allocations]);
+    m.invalidateSize();
+    if (bounds.length > 1) m.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+  }, [batch, allocations, selectedOutletId]);
 
-  return <div ref={containerRef} className="h-[340px] w-full rounded-xl border border-slate-200 z-0" />;
+  useEffect(() => {
+    if (selectedOutletId && markersRef.current[selectedOutletId]) {
+      markersRef.current[selectedOutletId].openPopup();
+    }
+  }, [selectedOutletId]);
+
+  return <div ref={ref} className="relative isolate z-0 h-[360px] w-full bg-zinc-100" />;
 }

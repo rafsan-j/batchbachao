@@ -1,25 +1,29 @@
 {
   "name": "batchbachao-v2",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "preview": "npx serve@latest out",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "chart.js": "^4.4.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.460.0",
-    "next": "15.1.11",
+    "next": "15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.14",
     "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",

@@ -3,37 +3,87 @@
 @tailwind utilities;
 
 :root {
-  --bg-surface: #F2F5F7;
-  --card-surface: #FFFFFF;
-  --border-neutral: #E2E8F0;
-  --ink-primary: #0F1720;
-  --ink-secondary: #5C6672;
-  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 html, body {
-  background-color: var(--bg-surface);
-  color: var(--ink-primary);
-  font-feature-settings: "tnum" 1;
+  background: #FFFFFF;
+  color: #09090B;
+  font-feature-settings: "cv02", "cv03", "cv04", "tnum";
+  -webkit-font-smoothing: antialiased;
+  scrollbar-gutter: stable;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+button, a, select, input {
+  touch-action: manipulation;
 }
 
-.press-tactile {
-  transition: transform 160ms var(--ease-out-expo), background-color 160ms ease, border-color 160ms ease;
+button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 2px;
 }
 
-.press-tactile:active {
-  transform: scale(0.97);
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+.tactile {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.tactile:active { transform: scale(0.97); }
+
+@keyframes modalEnter {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-enter {
+  animation: modalEnter 200ms var(--ease-out) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .press-tactile {
+  .tactile, .tactile:active, .modal-enter {
+    animation: none;
     transition: none;
-  }
-  .press-tactile:active {
     transform: none;
+  }
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #E4E4E7;
+}
+input[type="range"]:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 4px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #09090B;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #09090B;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body {
+    background: #FFFFFF !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
