@@ -36,6 +36,9 @@
   --motion-slow: 400ms;
   --motion-slower: 600ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The settle — the brand easing signature (DESIGN.md). Every chapter
+     entrance uses it unless the move itself demands otherwise. */
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --flap-ease: cubic-bezier(0.55, 0.05, 0.55, 1);
 }
 
@@ -96,6 +99,76 @@ textarea:focus-visible {
     background-color var(--motion-fast) ease,
     border-color var(--motion-fast) ease,
     color var(--motion-fast) ease;
+}
+
+/* ------------------------------------------------------------------ */
+/* v5 chapter entrances — one easing signature (the settle), one     */
+/* recurring motif (the flap), choreographed per chapter, never the  */
+/* same fade-up. Transform and opacity only. Reduced motion kills    */
+/* all of them (see the media query at the foot).                    */
+/* ------------------------------------------------------------------ */
+
+/* Reveal-on-scroll: sits 24px low and transparent until it enters
+   the viewport, then settles once. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 700ms var(--ease-settle),
+    transform 700ms var(--ease-settle);
+}
+.reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Hero wordmark — mask rise: the type rises from behind its own
+   baseline mask, 900ms settle. */
+.hero-mask {
+  display: block;
+  overflow: hidden;
+}
+.hero-mask-inner {
+  display: block;
+  transform: translateY(110%);
+  animation: maskRise 900ms var(--ease-settle) 100ms both;
+}
+@keyframes maskRise {
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Board rows — flip in staggered on first paint (delay set inline,
+   70ms per row). Runs once per mount; state changes re-render the
+   same nodes, so the entrance never replays. */
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.board-row-in {
+  animation: rowIn 500ms var(--ease-settle) both;
+}
+
+/* The challan ticket — slides in from the edge as a physical ticket. */
+@keyframes ticketIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.ticket-in {
+  animation: ticketIn 700ms var(--ease-settle) both;
 }
 
 /* ------------------------------------------------------------------ */
@@ -423,10 +496,18 @@ input[type="range"]::-moz-range-thumb {
   .stamp-in,
   .flap-top,
   .clock-colon,
-  .log-in {
+  .log-in,
+  .hero-mask-inner,
+  .board-row-in,
+  .ticket-in {
     animation: none !important;
     transition: none !important;
     transform: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
   .stamp {
     transform: rotate(-3deg);

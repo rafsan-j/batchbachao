@@ -63,9 +63,9 @@ export default function QuantileChart({ allocations }: { allocations: OutletAllo
                     <span className="w-16 shrink-0 text-right font-mono text-[11px] text-muted">
                       {s.label}
                     </span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-line">
                       <div
-                        className="h-1.5 origin-left rounded-full"
+                        className="h-2 origin-left rounded-full"
                         style={{
                           backgroundColor: s.color,
                           transform: mounted ? `scaleX(${v / max})` : 'scaleX(0)',

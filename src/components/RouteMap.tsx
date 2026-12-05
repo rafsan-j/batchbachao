@@ -353,7 +353,7 @@ export default function RouteMap({
           ))}
         </div>
       </div>
-      <div className="relative h-[360px] w-full">
+      <div className="relative h-[420px] w-full sm:h-[520px]">
         <div
           ref={ref}
           className="leaflet-dark relative isolate z-0 h-full w-full overflow-hidden rounded-[6px] bg-panel"
