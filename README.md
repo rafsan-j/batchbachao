@@ -132,5 +132,5 @@ npm run preview    # serve ./out/ locally
 
 ## 7. AI & Third-Party Tool Disclosure (Rulebook Section 7.2)
 - **AI Coding & Research Assistance:** Gemini and ChatGPT were used for market research synthesis, UI/UX layout iteration, and static mockup scaffolding. All architecture specs, financial arithmetic, and code reviews were verified by the team.
-- **Open-Source Frontend & Map Assets:** Next.js 15.1.0 (MIT), React 19 (MIT), Tailwind CSS (MIT), Chart.js (MIT), Leaflet (BSD-2-Clause), Lucide Icons (ISC), Google Fonts (`Inter`, `Plus Jakarta Sans`, `IBM Plex Mono`, `Noto Sans Bengali` — SIL OFL 1.1), Esri ArcGIS World Street Map & CartoDB Positron public tiles.
+- **Open-Source Frontend & Map Assets:** Next.js 15.5.29 (MIT), React 19.2.1 (MIT), Tailwind CSS (MIT), Chart.js (MIT), Leaflet (BSD-2-Clause), Lucide Icons (ISC), Google Fonts (`Inter`, `Plus Jakarta Sans`, `IBM Plex Mono`, `Noto Sans Bengali` — SIL OFL 1.1), Esri ArcGIS World Street Map & CartoDB Positron public tiles.
 - **Planned ML & OR Stack (Starts Dec 11, 12:00 PM):** `Dingdong-Inc/FreshRetailNet-50K` (CC BY 4.0), LightGBM (MIT), SciPy HiGHS (BSD-3-Clause), FastAPI (MIT), Supabase (Apache-2.0).
