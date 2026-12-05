@@ -14,8 +14,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        // Flap/display — Big Shoulders Display 800, uppercase only.
-        display: ["var(--font-display)", "'Big Shoulders Display'", "sans-serif"],
+        // Flap/display — Oswald 600/700, uppercase only.
+        display: ["var(--font-display)", "'Oswald'", "sans-serif"],
         // UI/labels/body — Barlow Condensed 500/600.
         condensed: ["var(--font-condensed)", "'Barlow Condensed'", "sans-serif"],
         sans: ["var(--font-condensed)", "'Barlow Condensed'", "sans-serif"],

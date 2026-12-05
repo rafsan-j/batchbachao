@@ -27,7 +27,7 @@ const LEGEND: { label: string; color: string }[] = [
 ];
 
 /** Two-tile flap tag, SVG-native: gradient housing, split line, one
- * Big Shoulders Display 800 letter per tile. */
+ * Oswald 600/700 letter per tile. */
 function FlapTag({ x, y, letters }: { x: number; y: number; letters: string }) {
   const w = 13;
   const h = 20;
@@ -58,7 +58,7 @@ function FlapTag({ x, y, letters }: { x: number; y: number; letters: string }) {
             textAnchor="middle"
             fontSize={13}
             fontWeight={800}
-            fontFamily="'Big Shoulders Display', sans-serif"
+            fontFamily="'Oswald', sans-serif"
             fill="#EDEBE4"
           >
             {letters[i] ?? ''}

@@ -123,7 +123,7 @@ textarea:focus-visible {
   border-radius: 2.5px;
   background: linear-gradient(180deg, var(--flap-hi) 0%, var(--flap-mid) 50%, var(--flap-lo) 100%);
   box-shadow: 0 2px 1.2px rgba(0, 0, 0, 0.7);
-  font-family: var(--font-display), "Big Shoulders Display", sans-serif;
+  font-family: var(--font-display), "Oswald", sans-serif;
   font-weight: 800;
   font-size: var(--tile-font);
   line-height: 1;

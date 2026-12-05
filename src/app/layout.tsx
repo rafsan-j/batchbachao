@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import {
-  Big_Shoulders_Display,
+  Oswald,
   Barlow_Condensed,
   IBM_Plex_Mono,
   Hind_Siliguri,
@@ -10,9 +10,15 @@ import "./globals.css";
 
 /**
  * v4 type system — Solari Departure Board (report §7):
- * - Big Shoulders Display 800 — flap characters + non-flap titles,
- *   uppercase only. (No ৳ glyph in this face — the Taka sign is always
- *   set in IBM Plex Mono outside the tiles.)
+ * - Oswald 600/700 — flap characters + non-flap titles, uppercase only.
+ *   (Spec said Big Shoulders Display 800, but Next 15.5.29's bundled
+ *   next/font/google list does NOT contain Big Shoulders Display —
+ *   verified against the package's font-data.json, where Oswald,
+ *   Barlow Condensed and Fraunces ARE present. Vercel failed the v4
+ *   build with "Unknown font `Big Shoulders Display`". Oswald is the
+ *   closest condensed display face in the list. No ৳ glyph in this
+ *   face — the Taka sign is always set in IBM Plex Mono outside
+ *   the tiles.)
  * - Barlow Condensed 500/600 — all UI labels and body text.
  * - IBM Plex Mono 500/600/700, tabular-nums — ALL money and table data.
  * - Hind Siliguri — Bangla UI. Noto Sans Bengali — Bangla display.
@@ -20,9 +26,9 @@ import "./globals.css";
  * unicode-range U+0980–09FF for them and Latin pages don't pay for them.
  * display: swap everywhere.
  */
-const bigShoulders = Big_Shoulders_Display({
+const oswald = Oswald({
   subsets: ["latin"],
-  weight: ["800"],
+  weight: ["600", "700"],
   display: "swap",
   variable: "--font-display",
 });
@@ -67,7 +73,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${bigShoulders.variable} ${barlowCondensed.variable} ${plexMono.variable} ${hindSiliguri.variable} ${notoSansBengali.variable}`}
+      className={`${oswald.variable} ${barlowCondensed.variable} ${plexMono.variable} ${hindSiliguri.variable} ${notoSansBengali.variable}`}
     >
       <body className="min-h-screen bg-page font-sans text-ink antialiased">{children}</body>
     </html>
