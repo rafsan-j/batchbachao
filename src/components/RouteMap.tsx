@@ -27,10 +27,12 @@ import type { BatchItem, DecisionType, OutletAllocation } from '@/data/fixtures'
  *  - The fit is never one-shot: it re-runs on every resize and on
  *    first scroll-into-view, until the user genuinely moves the map.
  *  - "User moved the map" is detected ONLY via Leaflet's own
- *    `movestart`, with a `programmatic` flag set around our own
- *    invalidateSize/fitBounds calls (those fire movestart too).
- *    DOM wheel/pointer/touch listeners are deliberately NOT used —
- *    scrolling the page is not interacting with the map.
+ *    `movestart`, with a 500ms `programmatic` window set around our
+ *    own invalidateSize/fitBounds calls (those fire movestart too).
+ *    A boolean flag was tried first and failed: invalidateSize's
+ *    movestart consumed it, so fitBounds' movestart was misread as
+ *    a user move. DOM wheel/pointer/touch listeners are deliberately
+ *    NOT used — scrolling the page is not interacting with the map.
  *  - A moveend guardian enforces the invariant: if the map ever ends
  *    up below zoom 8 without user interaction, re-fit (cooldown 800ms,
  *    max 5 guardian fits). A Dhaka beat must never sit at world zoom.
@@ -78,16 +80,25 @@ export default function RouteMap({
   const tilesLoadedRef = useRef(0);
   const boundsRef = useRef<[number, number][]>([]);
   const interactedRef = useRef(false);
-  const programmaticRef = useRef(false);
+  // Timestamp window, not a boolean: invalidateSize AND fitBounds each
+  // fire their own movestart, so a boolean flag gets consumed by the
+  // first and the second looks like a user move (observed in the live
+  // log: a layout shift made invalidateSize fire movestart, then
+  // fitBounds' movestart was misread as USER and auto-fit switched
+  // off). Any movestart within 500ms of our own view call is ours.
+  const programmaticUntilRef = useRef(0);
   const lastGuardianRef = useRef(0);
   const guardianFitsRef = useRef(0);
   const t0Ref = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
 
-  // TEMPORARY DIAGNOSTIC (Dec 5): the debug log is ON for every load,
-  // not just ?debug=map, because the plain URL fails on fresh loads
-  // while ?debug=map passed — the failing case must be captured.
-  // REMOVE before submission: restore the ?debug=map gate.
-  const [debugOn] = useState(() => true);
+  // Debug log renders only with ?debug=map (restored after the
+  // temporary always-on diagnostic on Dec 5). The plain URL shows
+  // no debug output.
+  const [debugOn] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('debug') === 'map'
+  );
   const [debugLines, setDebugLines] = useState<string[]>([]);
   const log = (msg: string) => {
     if (!debugOn) return;
@@ -97,15 +108,13 @@ export default function RouteMap({
     setDebugLines((prev) => [...prev.slice(-11), `${t}ms ${msg}`]);
   };
 
-  // Mark the next view change as ours (invalidateSize/fitBounds fire
-  // movestart too). Consumed synchronously by the movestart handler;
-  // the timeout is a backstop for fits that move nothing.
+  // Mark the next view changes as ours (invalidateSize/fitBounds fire
+  // movestart too). A 500ms window covers both calls; no consumption
+  // race, no timeout to clear.
   const withProgrammatic = (fn: () => void) => {
-    programmaticRef.current = true;
+    programmaticUntilRef.current =
+      (typeof performance !== 'undefined' ? performance.now() : 0) + 500;
     fn();
-    window.setTimeout(() => {
-      programmaticRef.current = false;
-    }, 0);
   };
 
   const fitMap = () => {
@@ -166,13 +175,11 @@ export default function RouteMap({
     groupRef.current = L.layerGroup().addTo(m);
     mapRef.current = m;
 
-    // Genuine user move = movestart that is NOT ours. Our own
-    // invalidateSize/fitBounds set the programmatic flag first.
+    // Genuine user move = movestart outside our own 500ms window.
+    // Our own invalidateSize/fitBounds set the window first.
     const onMoveStart = () => {
-      if (programmaticRef.current) {
-        programmaticRef.current = false;
-        return;
-      }
+      const now = typeof performance !== 'undefined' ? performance.now() : 0;
+      if (now < programmaticUntilRef.current) return;
       if (!interactedRef.current) {
         interactedRef.current = true;
         log('USER movestart — auto-fit off');
