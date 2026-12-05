@@ -1,4 +1,4 @@
-# BatchBachao v2 — Planned Round 3 Technical Architecture (Starts Dec 11, 12:00 PM)
+# BatchBachao — Planned Round 3 Technical Architecture (Starts Dec 11, 12:00 PM)
 
 > **Rule 5.3 Compliance:** Documentation only. Zero backend, database, API integration, or AI/ML code is written or committed prior to December 11, 2026 at 12:00 PM.
 
