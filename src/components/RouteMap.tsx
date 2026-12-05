@@ -33,6 +33,17 @@ import type { BatchItem, DecisionType, OutletAllocation } from '@/data/fixtures'
  *    movestart consumed it, so fitBounds' movestart was misread as
  *    a user move. DOM wheel/pointer/touch listeners are deliberately
  *    NOT used — scrolling the page is not interacting with the map.
+ *  - `scrollWheelZoom: false` — ESSENTIAL. Leaflet zooms on wheel by
+ *    default, so scrolling the *page* past the map zooms the map out
+ *    (and fires movestart, which the interaction flag then reads as
+ *    "the user moved the map", permanently blocking every correction).
+ *    That is the likeliest cause of the Dec 5 fresh-load failures:
+ *    the map was fitted correctly at ~110ms, then the scroll down to
+ *    it zoomed it out to world/country level and switched auto-fit
+ *    off. With wheel zoom off, the page scrolls normally past the
+ *    map; the user zooms with the +/- buttons and pans by dragging.
+ *    A delayed re-fit 1.5s after mount is insurance for the early
+ *    layout race — by then fonts and the grid have settled.
  *  - A moveend guardian enforces the invariant: if the map ever ends
  *    up below zoom 8 without user interaction, re-fit (cooldown 800ms,
  *    max 5 guardian fits). A Dhaka beat must never sit at world zoom.
@@ -145,7 +156,11 @@ export default function RouteMap({
     const el = ref.current;
     if (!el || mapRef.current) return;
     log(`create size=${el.clientWidth}x${el.clientHeight}`);
-    const m = L.map(el, { zoomControl: true }).setView([23.79, 90.39], 12);
+    const m = L.map(el, {
+      zoomControl: true,
+      // Page scrolling must never zoom the map (see header comment).
+      scrollWheelZoom: false,
+    }).setView([23.79, 90.39], 12);
 
     let fellBack = false;
     const addFallback = () => {
@@ -223,8 +238,13 @@ export default function RouteMap({
     });
     io.observe(el);
 
+    // Insurance for the early layout race: one more fit after fonts
+    // and the grid have settled. No-op once the user has interacted.
+    const settleTimer = window.setTimeout(() => fitMap(), 1500);
+
     return () => {
       window.clearTimeout(watchdog);
+      window.clearTimeout(settleTimer);
       ro.disconnect();
       io.disconnect();
       m.off('movestart', onMoveStart);
