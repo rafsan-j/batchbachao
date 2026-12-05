@@ -532,6 +532,7 @@ export default function BatchBachaoOS() {
                 <p className="mt-3 border-t border-line pt-3 text-xs text-faint">Largest single allocation: {allocs.reduce((m, a) => (a.reg + a.clr > m.reg + m.clr ? a : m), allocs[0]).nameEn} — {allocs.reduce((m, a) => (a.reg + a.clr > m.reg + m.clr ? a : m), allocs[0]).reg + allocs.reduce((m, a) => (a.reg + a.clr > m.reg + m.clr ? a : m), allocs[0]).clr} pcs assigned.</p>
               </div>
             </div>
+            </div>
         )}
 
         {view === 'simulator' && (
