@@ -83,11 +83,11 @@ export default function RouteMap({
   const guardianFitsRef = useRef(0);
   const t0Ref = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
 
-  const [debugOn] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('debug') === 'map'
-  );
+  // TEMPORARY DIAGNOSTIC (Dec 5): the debug log is ON for every load,
+  // not just ?debug=map, because the plain URL fails on fresh loads
+  // while ?debug=map passed — the failing case must be captured.
+  // REMOVE before submission: restore the ?debug=map gate.
+  const [debugOn] = useState(() => true);
   const [debugLines, setDebugLines] = useState<string[]>([]);
   const log = (msg: string) => {
     if (!debugOn) return;
