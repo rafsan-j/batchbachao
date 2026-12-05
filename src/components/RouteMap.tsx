@@ -1,33 +1,44 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import type { BatchItem, DecisionType, OutletAllocation } from '@/data/fixtures';
 
 /**
  * Live Leaflet map — restored from the original repo implementation
  * (pre-redesign, commit a49107a1), restyled for the v4 Solari board.
- * The v1–v4 schematic SVG was a placeholder; the real map uses tiles.
  *
  * Tiles: OpenStreetMap standard tiles, darkened with a CSS filter
  * (`.leaflet-tile-pane` invert + hue-rotate in globals.css) so the
  * light basemap reads as a dark board. CARTO dark_all was tried first
  * and FAILED live: basemaps.cartocdn.com now returns an "API KEY
  * REQUIRED" watermark tile (HTTP 200, so no tileerror fired and the
- * 6s watchdog never tripped — a loaded watermark counts as loaded).
- * OSM needs no key. Fallback: Esri World Street Map, added on
- * tileerror AND by a 6s watchdog if zero tiles load. The caption sits
- * BELOW the map, never over it (the old absolute overlay covered the
- * depot marker and the attribution line).
+ * 6s watchdog never tripped). OSM needs no key. Fallback: Esri World
+ * Street Map, added on tileerror AND by a 6s watchdog if zero tiles
+ * load. `leaflet/dist/leaflet.css` is imported in layout.tsx.
  *
- * `leaflet/dist/leaflet.css` is imported in layout.tsx — without it
- * Leaflet's panes/tiles have no positioning and the map renders as
- * an empty box.
- *
- * Routes/markers use the Solari decision colours; the featured route
- * (selected outlet, else first ALLOCATE leg, else first leg) is drawn
- * in signal yellow #F6C12E. Popups and the zoom control are styled
- * dark in globals.css (.leaflet-dark overrides).
+ * FRAMING — the hard-learned part (Dec 5, three attempts):
+ * Fresh page loads landed on world zoom while reloads landed on Dhaka.
+ * The first two fixes failed because (a) a one-shot fit locked in a
+ * bad first-paint measurement, and (b) DOM wheel/pointer listeners
+ * treated *scrolling the page past the map* as "the user interacted
+ * with the map", permanently disabling every later correction.
+ * So the rules now are:
+ *  - The fit is never one-shot: it re-runs on every resize and on
+ *    first scroll-into-view, until the user genuinely moves the map.
+ *  - "User moved the map" is detected ONLY via Leaflet's own
+ *    `movestart`, with a `programmatic` flag set around our own
+ *    invalidateSize/fitBounds calls (those fire movestart too).
+ *    DOM wheel/pointer/touch listeners are deliberately NOT used —
+ *    scrolling the page is not interacting with the map.
+ *  - A moveend guardian enforces the invariant: if the map ever ends
+ *    up below zoom 8 without user interaction, re-fit (cooldown 800ms,
+ *    max 5 guardian fits). A Dhaka beat must never sit at world zoom.
+ *  - The fit refuses containers under 200px wide — a partial layout
+ *    measurement must never produce a world-zoom fit.
+ *  - `?debug=map` renders a small log under the caption (creation size,
+ *    every fit with width/zoom before/after, observer fires, move
+ *    events) so a fresh-load failure can be diagnosed from the page.
  */
 const COL: Record<DecisionType, string> = {
   ALLOCATE: '#4ADE80', // ok — GO
@@ -66,42 +77,72 @@ export default function RouteMap({
   const markersRef = useRef<Record<string, L.CircleMarker>>({});
   const tilesLoadedRef = useRef(0);
   const boundsRef = useRef<[number, number][]>([]);
-  const fittedRef = useRef(false);
   const interactedRef = useRef(false);
+  const programmaticRef = useRef(false);
+  const lastGuardianRef = useRef(0);
+  const guardianFitsRef = useRef(0);
+  const t0Ref = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
 
-  // Fit the view to the beat. The first version of this gated the fit
-  // on clientWidth > 0 and then treated one fit as final — but on a
-  // fresh load the first fit runs during layout chaos (fonts swapping,
-  // grid settling) with a wrong/narrow container, producing a world
-  // zoom that then stuck forever, because invalidateSize() never
-  // re-fits and the flag blocked any correction. Reloads worked only
-  // because layout was already settled/cached. So the fit is NOT
-  // one-shot: it re-runs on every resize and on first visibility,
-  // until the user touches the map (pointer/wheel/touch). It also
-  // refuses to fit on a container narrower than 200px — a partial
-  // layout measurement must never produce a world-zoom fit.
+  const [debugOn] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('debug') === 'map'
+  );
+  const [debugLines, setDebugLines] = useState<string[]>([]);
+  const log = (msg: string) => {
+    if (!debugOn) return;
+    const t = Math.round(
+      (typeof performance !== 'undefined' ? performance.now() : 0) - t0Ref.current
+    );
+    setDebugLines((prev) => [...prev.slice(-11), `${t}ms ${msg}`]);
+  };
+
+  // Mark the next view change as ours (invalidateSize/fitBounds fire
+  // movestart too). Consumed synchronously by the movestart handler;
+  // the timeout is a backstop for fits that move nothing.
+  const withProgrammatic = (fn: () => void) => {
+    programmaticRef.current = true;
+    fn();
+    window.setTimeout(() => {
+      programmaticRef.current = false;
+    }, 0);
+  };
+
   const fitMap = () => {
     const m = mapRef.current;
     const el = ref.current;
-    if (!m || !el || el.clientWidth < 200 || el.clientHeight < 100)
+    if (!m || !el) return false;
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    const zBefore = m.getZoom();
+    if (w < 200 || h < 100) {
+      log(`fit SKIP w=${w} h=${h} z=${zBefore}`);
       return false;
-    if (interactedRef.current) return false;
-    m.invalidateSize();
-    const b = boundsRef.current;
-    if (b.length > 1) m.fitBounds(b, { padding: [48, 48], maxZoom: 13 });
-    fittedRef.current = true;
+    }
+    if (interactedRef.current) {
+      log(`fit SKIP interacted z=${zBefore}`);
+      return false;
+    }
+    withProgrammatic(() => {
+      m.invalidateSize();
+      const b = boundsRef.current;
+      if (b.length > 1) m.fitBounds(b, { padding: [48, 48], maxZoom: 13 });
+    });
+    log(`fit w=${w} h=${h} bounds=${boundsRef.current.length} z=${zBefore}->${m.getZoom()}`);
     return true;
   };
 
   useEffect(() => {
     const el = ref.current;
     if (!el || mapRef.current) return;
+    log(`create size=${el.clientWidth}x${el.clientHeight}`);
     const m = L.map(el, { zoomControl: true }).setView([23.79, 90.39], 12);
 
     let fellBack = false;
     const addFallback = () => {
       if (fellBack) return;
       fellBack = true;
+      log('tiles FALLBACK esri');
       L.tileLayer(LIGHT_FALLBACK, {
         attribution: 'Tiles &copy; Esri',
         maxZoom: 18,
@@ -125,31 +166,53 @@ export default function RouteMap({
     groupRef.current = L.layerGroup().addTo(m);
     mapRef.current = m;
 
-    // Once the user drags, scroll-zooms or touches the map, stop
-    // auto-fitting — their view is theirs. Programmatic fits (fitBounds)
-    // do not fire pointer/wheel/touch on the container, so this only
-    // ever means a real user gesture.
-    const markInteracted = () => {
-      interactedRef.current = true;
+    // Genuine user move = movestart that is NOT ours. Our own
+    // invalidateSize/fitBounds set the programmatic flag first.
+    const onMoveStart = () => {
+      if (programmaticRef.current) {
+        programmaticRef.current = false;
+        return;
+      }
+      if (!interactedRef.current) {
+        interactedRef.current = true;
+        log('USER movestart — auto-fit off');
+      }
     };
-    el.addEventListener('pointerdown', markInteracted);
-    el.addEventListener('wheel', markInteracted, { passive: true });
-    el.addEventListener('touchstart', markInteracted, { passive: true });
+    // Guardian: a Dhaka beat must never sit at world zoom. If the view
+    // ends up below zoom 8 without user interaction, re-fit. Cooldown
+    // + cap so a persistently bad container cannot loop forever.
+    const onMoveEnd = () => {
+      const z = m.getZoom();
+      const c = m.getCenter();
+      log(`moveend z=${z} c=${c.lat.toFixed(2)},${c.lng.toFixed(2)}`);
+      if (z >= 8 || interactedRef.current || guardianFitsRef.current >= 5)
+        return;
+      const now = Date.now();
+      if (now - lastGuardianRef.current < 800) return;
+      lastGuardianRef.current = now;
+      guardianFitsRef.current += 1;
+      log(`guardian fit #${guardianFitsRef.current}`);
+      fitMap();
+    };
+    m.on('movestart', onMoveStart);
+    m.on('moveend', onMoveEnd);
 
     // Re-fit on every layout change until the user interacts — layout
-    // settling after first paint must correct a bad early fit, not
-    // leave it stuck.
+    // settling after first paint must correct a bad early fit.
     const ro = new ResizeObserver(() => {
-      m.invalidateSize();
+      log(`ro size=${el.clientWidth}x${el.clientHeight}`);
+      withProgrammatic(() => m.invalidateSize());
       fitMap();
     });
     ro.observe(el);
 
     // The map usually mounts below the fold on a fresh load. When it
-    // first scrolls into view, fit it then — that is the moment the
-    // user actually looks at it.
+    // first scrolls into view, fit it then.
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((en) => en.isIntersecting)) fitMap();
+      if (entries.some((en) => en.isIntersecting)) {
+        log('io visible');
+        fitMap();
+      }
     });
     io.observe(el);
 
@@ -157,13 +220,13 @@ export default function RouteMap({
       window.clearTimeout(watchdog);
       ro.disconnect();
       io.disconnect();
-      el.removeEventListener('pointerdown', markInteracted);
-      el.removeEventListener('wheel', markInteracted);
-      el.removeEventListener('touchstart', markInteracted);
+      m.off('movestart', onMoveStart);
+      m.off('moveend', onMoveEnd);
       m.remove();
       mapRef.current = null;
       groupRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -226,12 +289,8 @@ export default function RouteMap({
       markersRef.current[a.id] = marker;
     });
 
-    m.invalidateSize();
     boundsRef.current = bounds;
-    fittedRef.current = false;
     // Fit now if laid out; otherwise retry on frames until it is.
-    // (Without this, the first-paint fit runs on a 0-width container
-    // and the map stays at world zoom until a reload.)
     if (!fitMap()) {
       let tries = 0;
       const retry = () => {
@@ -276,6 +335,11 @@ export default function RouteMap({
       <p className="pt-2 font-mono text-[11px] text-muted">
         Live map — OpenStreetMap, darkened to match the board · positions from fixture lat/lng.
       </p>
+      {debugOn && (
+        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-sm border border-line bg-board-panel p-2 font-mono text-[10px] leading-relaxed text-muted">
+          {debugLines.length ? debugLines.join('\n') : 'map debug: waiting for events…'}
+        </pre>
+      )}
     </div>
   );
 }
