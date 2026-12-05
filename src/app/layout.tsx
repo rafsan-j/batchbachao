@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
-  Inter,
+  Big_Shoulders_Display,
+  Barlow_Condensed,
   IBM_Plex_Mono,
   Hind_Siliguri,
   Noto_Sans_Bengali,
@@ -8,23 +9,32 @@ import {
 import "./globals.css";
 
 /**
- * v3 type system — dark Linear / Raycast console, 3 steps only:
- * - Inter (400/600) — ALL UI text. No serif display face anywhere.
- * - IBM Plex Mono (400/500/600, tabular-nums) — ALL figures, IDs, times.
+ * v4 type system — Solari Departure Board (report §7):
+ * - Big Shoulders Display 800 — flap characters + non-flap titles,
+ *   uppercase only. (No ৳ glyph in this face — the Taka sign is always
+ *   set in IBM Plex Mono outside the tiles.)
+ * - Barlow Condensed 500/600 — all UI labels and body text.
+ * - IBM Plex Mono 500/600/700, tabular-nums — ALL money and table data.
  * - Hind Siliguri — Bangla UI. Noto Sans Bengali — Bangla display.
  * Bengali faces load with the `bengali` subset, so next/font emits
  * unicode-range U+0980–09FF for them and Latin pages don't pay for them.
  * display: swap everywhere.
  */
-const inter = Inter({
+const bigShoulders = Big_Shoulders_Display({
   subsets: ["latin"],
-  weight: ["400", "600"],
+  weight: ["800"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-display",
+});
+const barlowCondensed = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  display: "swap",
+  variable: "--font-condensed",
 });
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["500", "600", "700"],
   display: "swap",
   variable: "--font-plex-mono",
 });
@@ -57,9 +67,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${plexMono.variable} ${hindSiliguri.variable} ${notoSansBengali.variable}`}
+      className={`${bigShoulders.variable} ${barlowCondensed.variable} ${plexMono.variable} ${hindSiliguri.variable} ${notoSansBengali.variable}`}
     >
-      <body className="min-h-screen bg-base font-sans text-ink antialiased">{children}</body>
+      <body className="min-h-screen bg-page font-sans text-ink antialiased">{children}</body>
     </html>
   );
 }

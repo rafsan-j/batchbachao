@@ -4,14 +4,14 @@ import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 
 /**
- * AuditCharts v3 — benchmark evidence charts, kept on Chart.js (the audit
+ * AuditCharts v4 — benchmark evidence charts, kept on Chart.js (the audit
  * view's evidence, not the q10 demand chart — that one is CSS small
- * multiples in QuantileChart). Dark console tokens; tick labels are IBM
- * Plex Mono. Data unchanged from v1/v2.
+ * multiples in QuantileChart). Solari board tokens; tick labels are IBM
+ * Plex Mono. Data unchanged from v1/v2/v3.
  */
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
-const GRID = '#1E2023';
-const TICK = '#8A8F98';
+const GRID = '#26272B';
+const TICK = '#8E8C84';
 
 export default function AuditCharts() {
   const stockRef = useRef<HTMLCanvasElement | null>(null);
@@ -30,8 +30,8 @@ export default function AuditCharts() {
             {
               label: 'Stockout Rate (%)',
               data: [1.8, 3.5, 6.2, 10.4, 14.8, 19.2, 23.1, 26.0],
-              borderColor: '#E5484D',
-              backgroundColor: 'rgba(229,72,77,0.08)',
+              borderColor: '#FF433D',
+              backgroundColor: 'rgba(255,67,61,0.08)',
               fill: true,
               tension: 0.35,
             },
@@ -63,7 +63,7 @@ export default function AuditCharts() {
             {
               label: 'WPE Bias (%)',
               data: [-7.37, 2.58, 0.57],
-              backgroundColor: ['#E5484D', '#EDEDEF', '#3FB27F'],
+              backgroundColor: ['#FF433D', '#EDEBE4', '#4ADE80'],
               borderRadius: 2,
             },
           ],
@@ -93,10 +93,10 @@ export default function AuditCharts() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div>
-        <h3 className="text-sm font-semibold text-ink">
+        <h3 className="font-condensed text-[18px] font-semibold text-ink">
           Intraday Stockout Censoring Curve (FreshRetailNet-50K)
         </h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-muted">
+        <p className="mt-1 text-[14px] leading-relaxed text-muted">
           Out-of-stock rates climb from &lt;2% at 06:00 to 26% by 20:00, blinding naive DMS averages.
         </p>
         <div className="relative mt-4 h-60">
@@ -104,10 +104,10 @@ export default function AuditCharts() {
         </div>
       </div>
       <div>
-        <h3 className="text-sm font-semibold text-ink">
+        <h3 className="font-condensed text-[18px] font-semibold text-ink">
           Two-Stage Recovery Cuts Underestimation Bias (WPE %)
         </h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-muted">
+        <p className="mt-1 text-[14px] leading-relaxed text-muted">
           Published arXiv:2505.16319 benchmark: raw sales show -7.37% WPE; two-stage neural baselines cut bias
           to 0.57%–2.58%.
         </p>

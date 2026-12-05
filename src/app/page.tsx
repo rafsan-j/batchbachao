@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import AiAuditDrawer from '@/components/AiAuditDrawer';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CheckCircle2,
   Copy,
@@ -29,7 +29,7 @@ import {
 const QuantileChart = dynamic(() => import('@/components/QuantileChart'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[260px] items-center justify-center rounded-xl border border-line bg-panel font-mono text-xs text-muted">
+    <div className="flex h-[260px] items-center justify-center rounded-md border border-line bg-panel font-mono text-xs text-muted">
       Loading Quantile Chart...
     </div>
   ),
@@ -37,7 +37,7 @@ const QuantileChart = dynamic(() => import('@/components/QuantileChart'), {
 const AuditCharts = dynamic(() => import('@/components/AuditCharts'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[260px] items-center justify-center rounded-xl border border-line bg-panel font-mono text-xs text-muted">
+    <div className="flex h-[260px] items-center justify-center rounded-md border border-line bg-panel font-mono text-xs text-muted">
       Loading FreshRetailNet-50K Benchmarks...
     </div>
   ),
@@ -47,35 +47,41 @@ const CsvImportModal = dynamic(() => import('@/components/CsvImportModal'), { ss
 const RouteMap = dynamic(() => import('@/components/RouteMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[360px] items-center justify-center rounded-xl border border-line bg-panel font-mono text-xs text-muted">
+    <div className="flex h-[360px] items-center justify-center rounded-md border border-line bg-panel font-mono text-xs text-muted">
       Loading 8-Division Bangladesh Beat Map...
     </div>
   ),
 });
 
-// ---- UI primitives (v3: dark console, one peach accent) ----
-// One button system: primary = Burnt Peach with near-black text (ink text
-// on peach passes AA; white on peach does not). Secondary = hairline panel.
-// Radius: 8px for controls, 8–12px for panels. No shadows anywhere.
+// ---- UI primitives (v4: Solari Departure Board, report §7) ----
+// ONE accent: signal yellow #F6C12E — the 6px top strip, the clock, the
+// featured map route, the single PRINT pill, and 2px selected-row rules
+// only. Yellow is NEVER a button fill anywhere else: the primary action
+// is ink (#EDEBE4) on board, secondary is a hairline outline.
+// Radius: board 18px, inner panels 6px, controls 6px, tiles 2.5px.
 const btnPrimary =
-  'tactile inline-flex items-center gap-1.5 rounded-lg bg-peach px-3 py-1.5 text-xs font-semibold text-base hover:bg-peach-hover';
+  'tactile inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-board hover:bg-sub';
 const btnSecondary =
-  'tactile inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-ink hover:bg-panel-raised';
+  'tactile inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-ink hover:bg-board';
 const btnSecondarySm =
-  'tactile inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-panel-raised';
+  'tactile inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-board';
+// PRINT is the ONLY pill on the screen (9999px, yellow fill, black text).
+const printPill =
+  'tactile inline-flex items-center gap-1.5 rounded-full bg-signal px-5 py-2 text-[13px] font-bold text-black hover:brightness-110';
 
-// Status = an 8px dot + the word. Colour is never carried alone and never
-// a row background. Green = GO/dispatched, amber = HOLD/waiting,
-// red = exception/BLOCKED, peach = cutoff-missed signal.
+// Status = an 8px dot + the word in a fixed right column. Colour is never
+// carried alone and never a row background. Solari semantics: ALLOCATE =
+// on-time green, DUAL-CHANNEL CLEAR = ink (the word carries it),
+// BLOCK MOVE = delayed orange, CUTOFF MISSED = cancelled red.
 function StatusDot({ decision }: { decision: DecisionType }) {
   const dot =
     decision === 'ALLOCATE'
-      ? 'bg-good'
+      ? 'bg-ok'
       : decision === 'DUAL-CHANNEL CLEAR'
         ? 'bg-ink'
         : decision === 'BLOCK MOVE'
-          ? 'bg-amber'
-          : 'bg-peach';
+          ? 'bg-late'
+          : 'bg-cancel';
   const word =
     decision === 'ALLOCATE'
       ? 'Allocate'
@@ -87,7 +93,7 @@ function StatusDot({ decision }: { decision: DecisionType }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
-      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink">
+      <span className="font-condensed text-[14px] font-semibold uppercase tracking-[1.5px] text-ink">
         {word}
       </span>
     </span>
@@ -117,8 +123,10 @@ interface SliderItem {
 
 // ---- Derived dates — everything follows SNAPSHOT_DATE (2026-12-05). ----
 // No date or DTE string is hardcoded anywhere; DTE is expDate minus
-// snapshot, so the "2d to expiry" of the 12-04 snapshot is now "1d".
+// snapshot. 2026-12-05 is a Saturday, so the board header reads
+// SAT 05 DEC 2026 (derived, not hardcoded).
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 function parseDateUTC(iso: string): number {
   const [y, m, d] = iso.split('-').map(Number);
   return Date.UTC(y, m - 1, d);
@@ -127,6 +135,11 @@ function formatSnapshotDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return `${String(d).padStart(2, '0')}-${MONTHS[m - 1]}-${y}`;
 }
+function formatHeaderDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${wd} ${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}`;
+}
 function daysToExpiry(batch: BatchItem): number {
   return Math.max(
     0,
@@ -134,57 +147,83 @@ function daysToExpiry(batch: BatchItem): number {
   );
 }
 
-/** 1-second ticker. Returns the current time; pauses under
- * prefers-reduced-motion or when the Pause toggle is on. */
-function useNow(paused: boolean): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (paused) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, [paused]);
-  return now;
-}
-
 /**
- * Split-flap departure time — one tile per character, two-tone halves with
- * a split line. On load the top half settles (72ms/flip, cells 26ms apart,
- * rows 170ms apart, via inline animation-delay). Without animation the tiles
- * read as finished. Bangla stays OUT of flap cells (Latin/mono only).
+ * Money — IBM Plex Mono 700, tabular. The ৳ is set at 0.7em in --muted
+ * (Stripe/Mercury rule). `signed` renders the +/− in front of the ৳:
+ * the board always signs money.
  */
-function FlapTime({
-  label,
-  rowIndex,
-  cutoff,
+function Taka({
+  value,
+  signed = true,
+  className = '',
 }: {
-  label: string;
-  rowIndex: number;
-  cutoff: boolean;
+  value: number;
+  signed?: boolean;
+  className?: string;
 }) {
+  const sign = value < 0 ? '−' : value > 0 ? '+' : '';
   return (
-    <span className={cutoff ? 'flap-peach' : undefined} role="img" aria-label={label}>
-      {label.split('').map((ch, i) => (
-        <span key={i} className="flap" aria-hidden="true">
-          <span className="flap-top" style={{ animationDelay: `${rowIndex * 170 + i * 26}ms` }}>
-            <span>{ch === ' ' ? ' ' : ch}</span>
-          </span>
-          <span className="flap-bottom">
-            <span>{ch === ' ' ? ' ' : ch}</span>
-          </span>
-        </span>
-      ))}
+    <span className={`money ${className}`}>
+      {signed && sign}
+      <span className="money-cur">৳</span>
+      {Math.abs(value).toLocaleString('en-IN')}
     </span>
   );
 }
 
-/** Mono clock, ticking each second, blinking colon (1s steps(1), ≤1Hz).
- * Renders dashes until mount so server and client HTML match (no hydration
- * mismatch from the server clock). */
+type FlapSize = 'md' | 'sm' | 'xs';
+
+/**
+ * Split-flap tiles — one tile per character, gradient housing, split line
+ * + hinge notches (globals.css). Uppercase only; Bangla stays OUT of
+ * flap cells (Latin/digits only). The ৳ sign is never a tile — it is set
+ * in IBM Plex Mono beside the tiles.
+ *
+ * Motion discipline (§7): the flap fall (0.42s, stagger 22ms/cell) runs
+ * ONLY when `animate` is set — first paint of the featured batch code
+ * and when the featured total changes (the parent re-keys the tiles, so
+ * the animation replays once). Every other tile on the board (header
+ * BATCH tag, challan batch no. + total) is a finished, static tile.
+ */
+function FlapTiles({
+  value,
+  size = 'md',
+  animate = false,
+}: {
+  value: string;
+  size?: FlapSize;
+  animate?: boolean;
+}) {
+  const chars = value.toUpperCase().split('');
+  return (
+    <span className={`flap-row ${animate ? 'flap-anim' : ''}`} role="img" aria-label={value}>
+      {chars.map((ch, i) => {
+        const c = ch === ' ' ? ' ' : ch;
+        return (
+          <span
+            key={i}
+            className={`flap-tile${size === 'md' ? '' : ` flap-tile--${size}`}`}
+            aria-hidden="true"
+          >
+            <span className="flap-char">{c}</span>
+            <span
+              className="flap-top"
+              style={animate ? { animationDelay: `${i * 22}ms` } : undefined}
+            >
+              <span>{c}</span>
+            </span>
+            <span className="flap-shade" />
+            <span className="flap-split" />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Live clock — mono 20px in --signal, ticking each second, blinking
+ * colon (1s steps(1), ≤1Hz). No flap on the clock. Renders dashes until
+ * mount so server and client HTML match (no hydration mismatch). */
 function TopBarClock({ paused }: { paused: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [ready, setReady] = useState(false);
@@ -203,7 +242,7 @@ function TopBarClock({ paused }: { paused: boolean }) {
   }, [paused]);
   if (!ready) {
     return (
-      <span className="font-mono text-xs tabular-nums text-muted" aria-label="Current time">
+      <span className="font-mono text-base font-bold tabular-nums text-signal sm:text-xl" aria-label="Current time">
         --:--:--
       </span>
     );
@@ -212,7 +251,7 @@ function TopBarClock({ paused }: { paused: boolean }) {
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
   return (
-    <span className="font-mono text-xs tabular-nums text-ink" aria-label={`Current time ${hh}:${mm}:${ss}`}>
+    <span className="font-mono text-base font-bold tabular-nums text-signal sm:text-xl" aria-label={`Current time ${hh}:${mm}:${ss}`}>
       {hh}
       <span className="clock-colon" aria-hidden="true">
         :
@@ -226,114 +265,23 @@ function TopBarClock({ paused }: { paused: boolean }) {
   );
 }
 
-/**
- * The one crafted signature, repeated identically in every panel header:
- * `UPDATED 12S AGO · 05:40:12`. Renders dashes until mount (no hydration
- * mismatch). `since` resets whenever the underlying data changes.
- */
-function UpdatedLine({ since, now, mounted }: { since: number; now: Date; mounted: boolean }) {
-  if (!mounted) {
-    return (
-      <span className="font-mono text-[11px] tabular-nums text-faint">UPDATED — · --:--:--</span>
-    );
-  }
-  const secs = Math.max(0, Math.floor((now.getTime() - since) / 1000));
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const ss = String(now.getSeconds()).padStart(2, '0');
-  return (
-    <span className="font-mono text-[11px] tabular-nums text-faint">
-      UPDATED {secs}S AGO · {hh}:{mm}:{ss}
-    </span>
-  );
-}
-
-/** Panel header: 11px uppercase grey label + the UPDATED signature line. */
-function PanelHeader({
-  label,
-  since,
-  now,
-  mounted,
-}: {
-  label: string;
-  since: number;
-  now: Date;
-  mounted: boolean;
-}) {
+/** Section header — 13px Barlow Condensed/600, +2.5px tracking, uppercase. */
+function SectionHeader({ label, right }: { label: string; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 className="section-label">{label}</h2>
-      <UpdatedLine since={since} now={now} mounted={mounted} />
+      {right}
     </div>
   );
 }
 
-/** Money as a label/value pair with a hairline (Stripe order-summary
- * pattern): label left 13px grey, figure right 14px tabular. */
-function LabelValueRow({ label, value }: { label: string; value: string }) {
+/** Money as a label/value pair with a hairline: label left (Barlow 14px,
+ * muted), figure right (mono 16px 700, tabular). */
+function LabelValueRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-line py-2.5 last:border-b-0">
-      <span className="text-[13px] text-muted">{label}</span>
-      <span className="text-right font-mono text-sm font-semibold tabular-nums text-ink">{value}</span>
-    </div>
-  );
-}
-
-/**
- * Net-recovery figure — counts up ONCE on load (600ms, easeOutCubic,
- * tabular-nums, en-IN grouping), and again when the value changes.
- * The final value is rendered in SSR HTML, so the figure is visible in
- * first paint; the animation only rewrites text, never opacity.
- */
-function CountUpFigure({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      node.textContent = `৳${value.toLocaleString('en-IN')}`;
-      return;
-    }
-    const start = performance.now();
-    const dur = 600;
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / dur);
-      const eased = 1 - Math.pow(1 - p, 3);
-      node.textContent = `৳${Math.round(value * eased).toLocaleString('en-IN')}`;
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return <span ref={ref}>৳{value.toLocaleString('en-IN')}</span>;
-}
-
-/** q10 sell-through bar: transform scaleX only (400ms), 2px floor tick. */
-function Q10Bar({ pct, mounted }: { pct: number; mounted: boolean }) {
-  const delta = pct - 60;
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2 font-mono text-[11px]">
-        <span className="tabular-nums text-ink">q10 {pct}%</span>
-        <span className="tabular-nums text-muted">
-          {delta >= 0 ? `+${delta}pp` : `−${Math.abs(delta)}pp`} · floor 60%
-        </span>
-      </div>
-      <div className="relative mt-1 h-1.5 rounded-full bg-flap-track">
-        <div
-          className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-ink"
-          style={{
-            transform: mounted ? `scaleX(${Math.min(100, pct) / 100})` : 'scaleX(0)',
-            transition: 'transform 400ms cubic-bezier(0.22,1,0.36,1)',
-          }}
-        />
-        <div
-          className="absolute -bottom-0.5 -top-0.5 w-0.5 bg-ink"
-          style={{ left: '60%' }}
-          aria-hidden="true"
-        />
-      </div>
+      <span className="text-[14px] text-muted">{label}</span>
+      <span className="text-right font-mono text-base font-semibold tabular-nums text-ink">{value}</span>
     </div>
   );
 }
@@ -369,14 +317,10 @@ export default function BatchBachaoOS() {
   const [auditOpen, setAuditOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // v3 presentation state only: entrance mount, motion pause, arm-then-execute.
-  const [mounted, setMounted] = useState(false);
+  // v4 presentation state only: motion pause, arm-then-execute.
   const [paused, setPaused] = useState(false);
   const [armed, setArmed] = useState(false);
   const armTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // "UPDATED … AGO" signature: resets whenever the underlying data changes.
-  const [dataUpdatedAt, setDataUpdatedAt] = useState(() => Date.now());
-  const now = useNow(paused);
 
   // What-If Lab state
   const [labQty, setLabQty] = useState(140);
@@ -384,15 +328,6 @@ export default function BatchBachaoOS() {
   const [labP50, setLabP50] = useState(95);
   const [labRet, setLabRet] = useState(60);
   const [labDisc, setLabDisc] = useState(10);
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  useEffect(() => {
-    setDataUpdatedAt(Date.now());
-  }, [batchId, shock, departureOffset, scaleMode, city, batches]);
 
   useEffect(() => {
     return () => {
@@ -547,86 +482,80 @@ export default function BatchBachaoOS() {
 
   const cityBn = DIVISIONS.find((d) => d.key === city)?.bn ?? '';
   const shockIdx = (Object.keys(SHOCKS) as ShockKey[]).indexOf(shock);
+  // Board sequence number for the header flap tag — the selected batch's
+  // 1-based position in the day's queue (the report's "BATCH 07" is an
+  // example value; the fixtures carry no sequence number, so it is
+  // derived, never invented).
+  const batchNo = String(batches.findIndex((b) => b.id === batch.id) + 1).padStart(2, '0');
+  // Dispatch action: ink fill, board text. No yellow fills anywhere
+  // except the single PRINT pill. Armed state = 2px ink outline.
   const approvalBtnClass = armed
-    ? 'tactile inline-flex items-center gap-1.5 rounded-lg bg-peach px-3 py-2 text-[13px] font-semibold text-base outline outline-2 outline-ink outline-offset-2'
-    : currentApproval === 'pending'
-      ? 'tactile inline-flex items-center gap-1.5 rounded-lg bg-peach px-3 py-2 text-[13px] font-semibold text-base hover:bg-peach-hover'
-      : currentApproval === 'approved'
-        ? 'tactile inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-base hover:bg-ink-dim'
-        : 'tactile inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-2 text-[13px] font-semibold text-muted hover:bg-panel-raised hover:text-ink';
+    ? 'tactile inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-2 text-[13px] font-semibold text-board outline outline-2 outline-ink outline-offset-2'
+    : currentApproval === 'dispatched'
+      ? 'tactile inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-3 py-2 text-[13px] font-semibold text-muted hover:bg-board hover:text-ink'
+      : 'tactile inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-2 text-[13px] font-semibold text-board hover:bg-sub';
 
   return (
-    <div className={`min-h-screen overflow-x-clip bg-base text-ink ${paused ? 'motion-paused' : ''}`}>
+    <div className={`min-h-screen overflow-x-clip bg-page font-sans text-ink ${paused ? 'motion-paused' : ''}`}>
       {toast && (
-        <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 rounded-lg border border-line bg-panel-raised px-3.5 py-2.5 font-mono text-xs font-medium text-ink print:hidden">
+        <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 rounded-md border border-line bg-board-panel px-3.5 py-2.5 font-mono text-xs font-medium text-ink print:hidden">
           {toast}
         </div>
       )}
 
-      {/* Slim top bar (~64px): wordmark · view links · depot meta · clock · pause. */}
+      {/* 6px signal strip across the very top of the viewport. */}
+      <div className="h-1.5 w-full bg-signal print:hidden" aria-hidden="true" />
+
+      {/* Header (56px): left — DEPOT DISPATCH — SAT 05 DEC 2026 in 13px
+          yellow Barlow +2.5px tracking; right — live clock in signal mono
+          20px + BATCH flap tag. On phones the date and the tag hide so the
+          header never overflows. */}
       <header className="border-b border-line print:hidden">
-        <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-6">
-            <span className="shrink-0 text-[15px] font-semibold tracking-[-0.03em] text-ink">
-              BatchBachao
-            </span>
-            <nav className="hidden items-center gap-5 md:flex" aria-label="Views">
-              {VIEW_NAV.map(({ key, label }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setView(key)}
-                  aria-current={view === key ? 'page' : undefined}
-                  className={`tactile border-b-2 py-1 text-[13px] ${
-                    view === key
-                      ? 'border-ink font-semibold text-ink'
-                      : 'border-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </nav>
-          </div>
+        <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-10">
+          <p className="font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-signal">
+            Depot Dispatch
+            <span className="hidden sm:inline"> — {formatHeaderDate(SNAPSHOT_DATE)}</span>
+          </p>
           <div className="flex shrink-0 items-center gap-4">
-            <p className="hidden font-mono text-[11px] text-muted lg:block">
-              {batch.depotId} · {SNAPSHOT_DATE}
-            </p>
             <TopBarClock paused={paused} />
+            <span className="hidden md:block">
+              <FlapTiles value={`Batch ${batchNo}`} size="xs" />
+            </span>
             <button
               type="button"
               onClick={() => setPaused((p) => !p)}
-              className="tactile rounded-lg border border-line px-2 py-1 font-mono text-[11px] font-semibold text-muted hover:bg-panel-raised hover:text-ink"
+              className="tactile rounded-md border border-line px-2 py-1 font-mono text-[11px] font-semibold text-muted hover:bg-board hover:text-ink"
             >
               {paused ? 'Resume' : 'Pause'}
             </button>
           </div>
         </div>
-        <nav
-          className="flex items-center gap-5 overflow-x-auto border-t border-line px-4 py-2 md:hidden"
-          aria-label="Views"
-        >
+      </header>
+
+      {/* View nav — quiet Barlow links, active = ink + 2px ink underline. */}
+      <nav className="border-b border-line print:hidden" aria-label="Views">
+        <div className="mx-auto flex w-full max-w-[1280px] items-center gap-6 overflow-x-auto px-4 py-2.5 sm:px-10">
           {VIEW_NAV.map(({ key, label }) => (
             <button
               key={key}
               type="button"
               onClick={() => setView(key)}
               aria-current={view === key ? 'page' : undefined}
-              className={`tactile shrink-0 border-b-2 py-0.5 text-[13px] ${
+              className={`tactile shrink-0 border-b-2 py-0.5 font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] ${
                 view === key
-                  ? 'border-ink font-semibold text-ink'
+                  ? 'border-ink text-ink'
                   : 'border-transparent text-muted hover:text-ink'
               }`}
             >
               {label}
             </button>
           ))}
-        </nav>
-      </header>
+        </div>
+      </nav>
 
       {/* Control strip: hub + batch pickers as quiet text links. */}
       <div className="border-b border-line print:hidden">
-        <div className="mx-auto w-full max-w-[1240px] space-y-2.5 px-4 py-3 sm:px-6">
+        <div className="mx-auto w-full max-w-[1280px] space-y-2.5 px-4 py-3 sm:px-10">
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
             <span className="section-label mr-2">Hub</span>
             {DIVISIONS.map((d, i) => (
@@ -645,10 +574,10 @@ export default function BatchBachaoOS() {
                     setSelectedOutletId(null);
                     disarm();
                   }}
-                  className={`tactile border-b-2 px-1 py-0.5 text-[13px] ${
+                  className={`tactile border-b-2 px-1 py-0.5 font-condensed text-[14px] ${
                     city === d.key
                       ? 'border-ink font-semibold text-ink'
-                      : 'border-transparent text-muted hover:text-ink'
+                      : 'border-transparent font-medium text-muted hover:text-ink'
                   }`}
                 >
                   {d.label}
@@ -669,10 +598,10 @@ export default function BatchBachaoOS() {
                   disarm();
                 }}
                 className={`tactile border-b-2 px-1 py-0.5 text-left ${
-                  b.id === batch.id ? 'border-ink' : 'border-transparent hover:border-line-strong'
+                  b.id === batch.id ? 'border-ink' : 'border-transparent hover:border-line'
                 }`}
               >
-                <span className="text-[13px] font-semibold text-ink">{b.skuName}</span>{' '}
+                <span className="font-condensed text-[15px] font-semibold text-ink">{b.skuName}</span>{' '}
                 <span className="font-mono text-[11px] text-muted">
                   {b.id} · {daysToExpiry(b)}d
                 </span>
@@ -682,40 +611,70 @@ export default function BatchBachaoOS() {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-[1240px] px-4 pb-4 sm:px-6">
+      <main className="mx-auto w-full max-w-[1280px] px-4 pb-4 sm:px-10">
         {view === 'dispatch' && (
           <div>
-            {/* Zone 1 — Featured batch. */}
-            <section aria-label="Featured batch" className="mt-16">
-              <PanelHeader label="Featured batch" since={dataUpdatedAt} now={now} mounted={mounted} />
-              <div className="mt-4 rounded-xl border border-line bg-panel">
-                <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-12">
-                  <div className="lg:col-span-7">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Morning dispatch docket · {SNAPSHOT_DATE}
-                    </p>
-                    <h1
-                      className="rise mt-3 text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink"
-                      style={{ animationDelay: '80ms' }}
-                    >
-                      {batch.skuName}
-                    </h1>
-                    <p className="mt-2 font-bangla text-[15px] leading-snug text-muted">
-                      {cityBn} · {batch.depotName}
-                    </p>
-                    <p className="mt-3 font-mono text-xs text-muted">
-                      {batch.id} · {batch.depotId} · Expires {batch.expDate} · {dte}d to expiry · MRP ৳
-                      {batch.mrpBdt} / TP ৳{batch.tpBdt}
-                    </p>
-                    <div className="mt-6 flex flex-wrap items-center gap-3">
+            {/* Featured batch — full-width board panel (#0B0C0E, 18px radius,
+                1px #23262C). Batch code in 30x46px flap tiles (animated on
+                first paint / batch change); total in 27px flap tiles
+                (animated when the total changes); status word fixed right. */}
+            <section aria-label="Featured batch" className="mt-8">
+              <div className="rounded-[18px] border border-board-line bg-board-panel">
+                <div className="p-5 sm:p-7">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div key={batch.id}>
+                      <FlapTiles value={batch.id} animate />
+                    </div>
+                    <div className="text-right">
+                      <p className="section-label">Status</p>
+                      <p
+                        className={`mt-1 font-condensed text-[20px] font-semibold uppercase leading-none tracking-[1.5px] ${
+                          currentApproval === 'pending'
+                            ? 'text-muted'
+                            : currentApproval === 'approved'
+                              ? 'text-ink'
+                              : 'text-ok'
+                        }`}
+                      >
+                        {currentApproval === 'pending'
+                          ? 'Draft'
+                          : currentApproval === 'approved'
+                            ? 'Approved'
+                            : 'Dispatched'}
+                      </p>
+                    </div>
+                  </div>
+                  <h1 className="mt-5 font-display text-[28px] font-extrabold leading-none text-ink">
+                    {batch.skuName}
+                  </h1>
+                  <p className="mt-2 font-bangla text-[15px] leading-snug text-muted">
+                    {cityBn} · {batch.depotName}
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-muted">
+                    {batch.id} · {batch.depotId} · Expires {batch.expDate} · {dte}d to expiry · MRP ৳
+                    {batch.mrpBdt} / TP ৳{batch.tpBdt}
+                  </p>
+
+                  <div className="mt-6 flex flex-wrap items-end justify-between gap-6 border-t border-line pt-6">
+                    <div>
+                      <p className="section-label">Net recovery · {SCALE_MODES[scaleMode].label}</p>
+                      <div className="mt-3 flex items-start gap-2" key={String(summary.scaledRecovery)}>
+                        <span className="font-mono text-[27px] font-bold leading-none text-muted">৳</span>
+                        <FlapTiles value={summary.scaledRecovery.toLocaleString('en-IN')} size="sm" animate />
+                      </div>
+                      <p className="mt-2 font-mono text-[11px] text-faint">
+                        Single batch · {SCALE_MODES[scaleMode].label}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
                       <span
                         key={currentApproval}
                         className={`stamp stamp-in px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.08em] ${
                           currentApproval === 'pending'
                             ? 'text-muted'
                             : currentApproval === 'approved'
-                              ? 'text-amber'
-                              : 'text-good'
+                              ? 'text-ink'
+                              : 'text-ok'
                         }`}
                       >
                         {currentApproval === 'pending'
@@ -735,21 +694,20 @@ export default function BatchBachaoOS() {
                               : 'Dispatched ✓'}
                       </button>
                     </div>
-                    <p className="mt-3 font-mono text-[11px] text-faint">
-                      Round 1 static — live LightGBM + SciPy MILP activates Dec 11
-                    </p>
                   </div>
-                  <div className="lg:col-span-5 lg:border-l lg:border-line lg:pl-8">
-                    <p className="section-label">Net recovery · {SCALE_MODES[scaleMode].label}</p>
-                    <p className="mt-2 font-mono text-[40px] font-semibold leading-none tabular-nums text-ink">
-                      <CountUpFigure value={summary.scaledRecovery} />
-                    </p>
-                    <div className="mt-5 border-t border-line">
+                  <p className="mt-3 font-mono text-[11px] text-faint">
+                    Round 1 static — live LightGBM + SciPy MILP activates Dec 11
+                  </p>
+
+                  <div className="mt-5 grid gap-x-10 border-t border-line pt-2 sm:grid-cols-2">
+                    <div>
                       <LabelValueRow
                         label="Packs moved"
                         value={`${summary.moved} / ${batch.qtyOnHand} pcs`}
                       />
                       <LabelValueRow label="Held at depot" value={`${heldAtDepot} pcs`} />
+                    </div>
+                    <div>
                       <LabelValueRow
                         label="Diverted"
                         value={`${summary.scaledKg.toLocaleString('en-IN')} kg · ~${summary.scaledCo2.toLocaleString('en-IN')} kg CO₂e`}
@@ -760,9 +718,8 @@ export default function BatchBachaoOS() {
                       />
                     </div>
                   </div>
-                </div>
-                <div className="border-t border-line px-6 py-5 sm:px-8">
-                  <div className="grid gap-5 lg:grid-cols-3">
+
+                  <div className="mt-5 grid gap-5 border-t border-line pt-5 lg:grid-cols-3">
                     <div>
                       <p className="section-label">Van departure</p>
                       <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
@@ -776,10 +733,10 @@ export default function BatchBachaoOS() {
                             <button
                               type="button"
                               onClick={() => setDepartureOffset(opt.offsetMin)}
-                              className={`tactile border-b-2 px-1 py-0.5 text-[13px] ${
+                              className={`tactile border-b-2 px-1 py-0.5 font-condensed text-[14px] ${
                                 departureOffset === opt.offsetMin
                                   ? 'border-ink font-semibold text-ink'
-                                  : 'border-transparent text-muted hover:text-ink'
+                                  : 'border-transparent font-medium text-muted hover:text-ink'
                               }`}
                             >
                               {opt.label}
@@ -801,10 +758,10 @@ export default function BatchBachaoOS() {
                             <button
                               type="button"
                               onClick={() => setScaleMode(sk)}
-                              className={`tactile border-b-2 px-1 py-0.5 text-[13px] ${
+                              className={`tactile border-b-2 px-1 py-0.5 font-condensed text-[14px] ${
                                 scaleMode === sk
                                   ? 'border-ink font-semibold text-ink'
-                                  : 'border-transparent text-muted hover:text-ink'
+                                  : 'border-transparent font-medium text-muted hover:text-ink'
                               }`}
                             >
                               {SCALE_MODES[sk].label}
@@ -812,19 +769,19 @@ export default function BatchBachaoOS() {
                           </span>
                         ))}
                       </div>
-                      <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                      <p className="mt-2 text-[14px] leading-relaxed text-muted">
                         {SCALE_MODES[scaleMode].desc}
                       </p>
                     </div>
                     <div>
                       <p className="section-label">Demand shock</p>
                       <div
-                        className="relative mt-2 flex w-full max-w-[340px] rounded-lg border border-line bg-panel-sunk p-0.5"
+                        className="relative mt-2 flex w-full max-w-[340px] rounded-md border border-line bg-panel p-0.5"
                         role="group"
                         aria-label="Demand shock mode"
                       >
                         <span
-                          className="absolute inset-y-0.5 left-0.5 w-[calc(25%-2px)] rounded-md border border-line-strong bg-panel-raised transition-transform duration-200 ease-out"
+                          className="absolute inset-y-0.5 left-0.5 w-[calc(25%-2px)] rounded border border-board-line bg-board transition-transform duration-200 ease-out"
                           style={{ transform: `translateX(${shockIdx * 100}%)` }}
                           aria-hidden="true"
                         />
@@ -834,15 +791,15 @@ export default function BatchBachaoOS() {
                             type="button"
                             onClick={() => setShock(k)}
                             aria-pressed={shock === k}
-                            className={`tactile relative z-10 flex-1 rounded-md px-2 py-1.5 text-[12px] font-semibold ${
-                              shock === k ? 'text-ink' : 'text-muted hover:text-ink-dim'
+                            className={`tactile relative z-10 flex-1 rounded px-2 py-1.5 font-condensed text-[13px] font-semibold ${
+                              shock === k ? 'text-ink' : 'text-muted hover:text-sub'
                             }`}
                           >
                             {SHOCKS[k].label}
                           </button>
                         ))}
                       </div>
-                      <p className="mt-2 text-[13px] leading-relaxed text-muted">{SHOCKS[shock].note}</p>
+                      <p className="mt-2 text-[14px] leading-relaxed text-muted">{SHOCKS[shock].note}</p>
                       <p className="mt-1 font-mono text-[11px] text-faint">{SHOCKS[shock].badge}</p>
                     </div>
                   </div>
@@ -850,147 +807,170 @@ export default function BatchBachaoOS() {
               </div>
             </section>
 
-            {/* Zone 2 — Per-outlet decisions. */}
-            <section aria-label="Per-outlet decisions" className="mt-20">
-              <PanelHeader label="Per-outlet decisions" since={dataUpdatedAt} now={now} mounted={mounted} />
-              <p className="mt-2 font-mono text-[11px] text-muted">
-                {allocs.length} outlets · {batch.depotName} · q10 floor 60% · 2-hour cutoff buffer ·
-                next cutoff {nextCutoff} · lowest q10 {minQ10}% ({minQ10 - 60 >= 0 ? `+${minQ10 - 60}pp` : `−${60 - minQ10}pp`})
-              </p>
-              <div className="mt-4 overflow-hidden rounded-xl border border-line bg-panel">
-                <div className="hidden grid-cols-[96px_minmax(0,1fr)_110px_120px_168px_128px] gap-4 border-b border-line px-5 py-2.5 lg:grid">
-                  <span className="section-label">Dep</span>
-                  <span className="section-label">Outlet</span>
-                  <span className="section-label text-right">Reg · Clr</span>
-                  <span className="section-label text-right">Recovery ৳</span>
-                  <span className="section-label">Q10</span>
-                  <span className="section-label text-right">Decision</span>
-                </div>
-                {(['ALLOCATE', 'DUAL-CHANNEL CLEAR', 'BLOCK MOVE', 'BLOCKED: CUTOFF MISSED'] as const).map(
-                  (decision) => {
-                    const group = allocs.filter((a) => a.decision === decision);
-                    if (group.length === 0) return null;
-                    const groupPacks = group.reduce((s, a) => s + a.reg + a.clr, 0);
-                    return (
-                      <div key={decision}>
-                        <div className="flex items-baseline justify-between gap-2 border-t border-line bg-panel-sunk px-5 pb-1.5 pt-3">
-                          <span className="section-label">
-                            {GROUP_LABEL[decision]} — {decision}
-                          </span>
-                          <span className="font-mono text-[11px] tabular-nums text-faint">
-                            {group.length} {group.length === 1 ? 'outlet' : 'outlets'} · {groupPacks} pcs
-                          </span>
-                        </div>
-                        {group.map((a) => {
-                          const flatIdx = allocs.indexOf(a);
-                          const cutoffMissed = a.decision === 'BLOCKED: CUTOFF MISSED';
-                          const selected = selectedOutletId === a.id;
-                          return (
-                            <div
-                              key={a.id}
-                              onClick={() => setSelectedOutletId(a.id)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  setSelectedOutletId(a.id);
-                                }
-                              }}
-                              className={`row-in group cursor-pointer border-t border-line px-5 py-3 hover:bg-panel-raised ${
-                                selected ? 'bg-panel-raised' : ''
-                              }`}
-                              style={{ animationDelay: `${240 + Math.min(flatIdx, 4) * 50}ms` }}
-                            >
-                              <div className="grid gap-2 lg:grid-cols-[96px_minmax(0,1fr)_110px_120px_168px_128px] lg:items-center lg:gap-4">
-                                <div>
-                                  <FlapTime label={a.etaLabel} rowIndex={flatIdx} cutoff={cutoffMissed} />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-baseline gap-x-2">
-                                    <span className="font-mono text-[11px] text-faint">{a.id}</span>
-                                    <span className="text-[13px] font-semibold text-ink">{a.nameEn}</span>
-                                    <span className="font-bangla text-[13px] text-muted">{a.nameBn}</span>
+            {/* Board grid — decision table 8 cols / map 4 cols on laptop;
+                stacked on phone (table, map, demand, log). */}
+            <div className="mt-12 grid gap-6 lg:grid-cols-12">
+              <section aria-label="Per-outlet decisions" className="lg:col-span-8">
+                <SectionHeader
+                  label="Per-outlet decisions"
+                  right={
+                    <span className="font-mono text-[11px] text-muted">
+                      {allocs.length} outlets · q10 floor 60% · 2-hour cutoff buffer
+                    </span>
+                  }
+                />
+                <p className="mt-2 font-mono text-[11px] text-muted">
+                  {batch.depotName} · next cutoff {nextCutoff} · lowest q10 {minQ10}% (
+                  {minQ10 - 60 >= 0 ? `+${minQ10 - 60}pp` : `−${60 - minQ10}pp`})
+                </p>
+                <div className="mt-3 overflow-hidden rounded-md border border-line bg-panel">
+                  <div className="hidden grid-cols-[76px_minmax(0,1fr)_100px_140px_130px] gap-x-4 border-b border-line px-5 py-2.5 lg:grid">
+                    <span className="section-label">Time</span>
+                    <span className="section-label">Outlet</span>
+                    <span className="section-label text-right">Cases</span>
+                    <span className="section-label text-right">৳ Amount</span>
+                    <span className="section-label text-right">Status</span>
+                  </div>
+                  {(['ALLOCATE', 'DUAL-CHANNEL CLEAR', 'BLOCK MOVE', 'BLOCKED: CUTOFF MISSED'] as const).map(
+                    (decision) => {
+                      const group = allocs.filter((a) => a.decision === decision);
+                      if (group.length === 0) return null;
+                      const groupPacks = group.reduce((s, a) => s + a.reg + a.clr, 0);
+                      return (
+                        <div key={decision}>
+                          <div className="flex items-baseline justify-between gap-2 border-t border-line bg-board px-4 pb-1.5 pt-3 lg:px-5">
+                            <span className="section-label">
+                              {GROUP_LABEL[decision]} — {decision}
+                            </span>
+                            <span className="font-mono text-[11px] tabular-nums text-faint">
+                              {group.length} {group.length === 1 ? 'outlet' : 'outlets'} · {groupPacks} pcs
+                            </span>
+                          </div>
+                          {group.map((a) => {
+                            const cutoffMissed = a.decision === 'BLOCKED: CUTOFF MISSED';
+                            const selected = selectedOutletId === a.id;
+                            return (
+                              <div
+                                key={a.id}
+                                onClick={() => setSelectedOutletId(a.id)}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    setSelectedOutletId(a.id);
+                                  }
+                                }}
+                                className={`group relative min-h-[48px] cursor-pointer border-t border-line px-4 py-2.5 hover:bg-board lg:min-h-[52px] lg:px-5 ${
+                                  selected ? 'bg-board' : ''
+                                }`}
+                              >
+                                {selected && (
+                                  <span className="absolute inset-y-0 left-0 w-0.5 bg-signal" aria-hidden="true" />
+                                )}
+                                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-1 lg:grid-cols-[76px_minmax(0,1fr)_100px_140px_130px] lg:items-center lg:gap-x-4">
+                                  <div className="col-start-1 row-start-1">
+                                    <span
+                                      className={`font-mono text-sm font-semibold tabular-nums ${
+                                        cutoffMissed ? 'text-cancel' : 'text-ink'
+                                      }`}
+                                    >
+                                      {a.etaLabel}
+                                    </span>
                                   </div>
-                                  <div className="mt-0.5 font-mono text-[11px] text-muted">
-                                    {a.beat} · {a.offer} · Cutoff {a.cutoffLabel}
+                                  <div className="col-start-2 row-start-1 min-w-0">
+                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                      <span className="font-mono text-[11px] text-faint">{a.id}</span>
+                                      <span className="font-condensed text-[16px] font-semibold leading-tight text-ink">
+                                        {a.nameEn}
+                                      </span>
+                                      <span className="font-bangla text-[13px] text-muted">{a.nameBn}</span>
+                                    </div>
+                                    <div className="mt-0.5 font-mono text-[11px] text-muted">
+                                      {a.beat} · {a.offer} · Cutoff {a.cutoffLabel} · q10{' '}
+                                      {a.q10SellThroughPct}% · floor 60%
+                                    </div>
+                                    <div
+                                      className={`grid transition-all duration-200 ease-out ${
+                                        selected
+                                          ? 'grid-rows-[1fr] opacity-100'
+                                          : 'grid-rows-[0fr] opacity-0 group-hover:grid-rows-[1fr] group-hover:opacity-100'
+                                      }`}
+                                    >
+                                      <p className="min-h-0 overflow-hidden text-[14px] leading-relaxed text-muted">
+                                        {a.rationale}
+                                      </p>
+                                    </div>
                                   </div>
-                                  <div
-                                    className={`grid transition-all duration-200 ease-out ${
-                                      selected
-                                        ? 'grid-rows-[1fr] opacity-100'
-                                        : 'grid-rows-[0fr] opacity-0 group-hover:grid-rows-[1fr] group-hover:opacity-100'
-                                    }`}
-                                  >
-                                    <p className="min-h-0 overflow-hidden text-[13px] leading-relaxed text-muted">
-                                      {a.rationale}
-                                    </p>
+                                  <div className="col-start-2 row-start-2 lg:col-start-3 lg:row-start-1 lg:text-right">
+                                    <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+                                      {a.reg + a.clr} pcs
+                                    </span>{' '}
+                                    <span className="font-mono text-[11px] text-muted">
+                                      REG {a.reg} · CLR {a.clr}
+                                    </span>
                                   </div>
-                                </div>
-                                <div className="text-right font-mono text-[13px] tabular-nums text-ink">
-                                  REG {a.reg} · CLR {a.clr}
-                                </div>
-                                <div className="text-right font-mono text-sm font-semibold tabular-nums text-ink">
-                                  {a.decision.startsWith('BLOCK')
-                                    ? `−৳${Math.abs(a.recovery).toLocaleString('en-IN')}`
-                                    : `+৳${a.recovery.toLocaleString('en-IN')}`}
-                                </div>
-                                <div>
-                                  <Q10Bar pct={a.q10SellThroughPct} mounted={mounted} />
-                                </div>
-                                <div className="flex lg:justify-end">
-                                  <StatusDot decision={a.decision} />
+                                  <div className="col-start-3 row-start-2 lg:col-start-4 lg:row-start-1 lg:text-right">
+                                    <Taka value={a.recovery} className="text-base" />
+                                  </div>
+                                  <div className="col-start-3 row-start-1 lg:col-start-5 lg:row-start-1 lg:flex lg:justify-end">
+                                    <StatusDot decision={a.decision} />
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  }
-                )}
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[11px] text-faint">
-                  Tap a row to inspect its rationale · {summary.moved} / {batch.qtyOnHand} pcs moved
-                </p>
-                <button type="button" onClick={() => setCsvOpen(true)} className={btnSecondarySm}>
-                  <Upload className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" /> Tally CSV
-                </button>
-              </div>
-            </section>
-
-            {/* Zone 3 — Beat map + recovered demand. */}
-            <section className="mt-20 grid gap-6 lg:grid-cols-2">
-              <div>
-                <PanelHeader label="Beat map" since={dataUpdatedAt} now={now} mounted={mounted} />
-                <div className="mt-4 rounded-xl border border-line bg-panel p-5 sm:p-6">
-                  <RouteMap batch={batch} allocations={allocs} selectedOutletId={selectedOutletId} />
+                            );
+                          })}
+                        </div>
+                      );
+                    }
+                  )}
                 </div>
-              </div>
-              <div>
-                <PanelHeader label="Recovered demand" since={dataUpdatedAt} now={now} mounted={mounted} />
-                <div className="mt-4 rounded-xl border border-line bg-panel p-5 sm:p-6">
-                  <QuantileChart allocations={allocs} />
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-[11px] text-faint">
+                    Tap a row to inspect its rationale · {summary.moved} / {batch.qtyOnHand} pcs moved
+                  </p>
+                  <button type="button" onClick={() => setCsvOpen(true)} className={btnSecondarySm}>
+                    <Upload className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" /> Tally CSV
+                  </button>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            {/* Zone 4 — Audit log. */}
-            <section aria-label="Audit log" className="mt-20">
-              <PanelHeader label="Audit log" since={dataUpdatedAt} now={now} mounted={mounted} />
-              <ul className="mt-4 space-y-3">
-                {auditTrail.slice(0, 4).map((entry) => {
+              <div className="space-y-6 lg:col-span-4">
+                <section aria-label="Beat map">
+                  <SectionHeader label="Beat map" />
+                  <div className="mt-3 rounded-md border border-line bg-panel p-4 sm:p-5">
+                    <RouteMap batch={batch} allocations={allocs} selectedOutletId={selectedOutletId} />
+                  </div>
+                </section>
+                <section aria-label="Recovered demand">
+                  <SectionHeader label="Recovered demand" />
+                  <div className="mt-3 rounded-md border border-line bg-panel p-4 sm:p-5">
+                    <QuantileChart allocations={allocs} />
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            {/* Audit log — mono 12px flap-change records, timestamp muted,
+                newest first, max 8 rows, 200ms fade on append. */}
+            <section aria-label="Audit log" className="mt-12">
+              <SectionHeader
+                label="Audit log"
+                right={<span className="font-mono text-[11px] text-muted">8 rows · newest first</span>}
+              />
+              <ul className="mt-3">
+                {auditTrail.slice(0, 8).map((entry) => {
                   const { time, note } = splitAuditEntry(entry);
                   return (
                     <li
                       key={entry}
-                      className="row-in flex flex-wrap items-baseline gap-x-3 border-b border-line pb-3 last:border-b-0"
+                      className="log-in flex flex-wrap items-baseline gap-x-2 border-b border-line py-2.5 font-mono text-xs last:border-b-0"
                     >
-                      {time && (
-                        <span className="font-mono text-xs font-semibold tabular-nums text-ink">{time}</span>
-                      )}
-                      <span className="text-[13px] leading-relaxed text-muted">{note}</span>
+                      {time && <span className="font-semibold tabular-nums text-muted">{time}</span>}
+                      <span className="text-faint" aria-hidden="true">
+                        →
+                      </span>
+                      <span className="leading-relaxed text-sub">{note}</span>
                     </li>
                   );
                 })}
@@ -1001,24 +981,23 @@ export default function BatchBachaoOS() {
 
         {view === 'simulator' && (
           <div>
-            <div className="mt-16 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
+            <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-[28px] font-extrabold uppercase leading-none text-ink">
                 What-If Bench
               </h2>
-              <UpdatedLine since={dataUpdatedAt} now={now} mounted={mounted} />
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            <p className="mt-2 text-[14px] leading-relaxed text-muted">
               Calibrated live to <strong className="font-semibold text-ink">{batch.skuName}</strong> (TP ৳
               {batch.tpBdt}, DP ৳{batch.dpBdt}, handling ৳3/pack).
             </p>
             <div className="mt-6 grid gap-6 lg:grid-cols-12">
-              <div className="rounded-xl border border-line bg-panel p-5 sm:p-6 lg:col-span-5">
+              <div className="rounded-md border border-line bg-panel p-5 sm:p-6 lg:col-span-5">
                 <p className="section-label">Inputs</p>
                 <div className="mt-3">
                   {sliders.map((s) => (
                     <div key={s.id} className="border-t border-line py-3 first:border-t-0">
                       <div className="flex items-baseline justify-between gap-2">
-                        <label htmlFor={s.id} className="text-[13px] font-semibold text-ink">
+                        <label htmlFor={s.id} className="font-condensed text-[15px] font-semibold text-ink">
                           {s.label}
                         </label>
                         <span className="font-mono text-xs tabular-nums text-ink">
@@ -1040,12 +1019,10 @@ export default function BatchBachaoOS() {
                   ))}
                 </div>
               </div>
-              <div className="rounded-xl border border-line bg-panel p-5 sm:p-6 lg:col-span-7">
+              <div className="rounded-md border border-line bg-panel p-5 sm:p-6 lg:col-span-7">
                 <p className="section-label">Solver decision output</p>
-                <p className="mt-3 font-mono text-[40px] font-semibold leading-none tabular-nums text-ink">
-                  {labOut.deltaPi >= 0
-                    ? `+৳${labOut.deltaPi.toLocaleString('en-IN')}`
-                    : `−৳${Math.abs(labOut.deltaPi).toLocaleString('en-IN')}`}
+                <p className="mt-3">
+                  <Taka value={labOut.deltaPi} className="text-[40px] leading-none" />
                 </p>
                 <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
                   Net recovery delta · What-If
@@ -1058,7 +1035,7 @@ export default function BatchBachaoOS() {
                   <LabelValueRow label="Clearance (z*)" value={`${labOut.zClr} pcs`} />
                   <LabelValueRow label="q10 sell-through" value={`${labOut.downPct}%`} />
                 </div>
-                <p className="mt-4 text-[13px] leading-relaxed text-muted">{labOut.reason}</p>
+                <p className="mt-4 text-[14px] leading-relaxed text-muted">{labOut.reason}</p>
                 <p className="mt-3 font-mono text-[11px] text-faint">
                   Active shock: {SHOCKS[shock].label} ({SHOCKS[shock].mult}x)
                 </p>
@@ -1069,15 +1046,14 @@ export default function BatchBachaoOS() {
 
         {view === 'audit' && (
           <div>
-            <div className="mt-16 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
+            <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-[28px] font-extrabold uppercase leading-none text-ink">
                 Evidence
               </h2>
-              <UpdatedLine since={dataUpdatedAt} now={now} mounted={mounted} />
             </div>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
               <div className="max-w-3xl">
-                <p className="text-[13px] leading-relaxed text-muted">
+                <p className="text-[14px] leading-relaxed text-muted">
                   Why BatchBachao is not an AI wrapper — grounded in{' '}
                   <strong className="font-semibold text-ink">Dingdong-Inc/FreshRetailNet-50K</strong> (CC BY
                   4.0, 4.5M train + 350K eval = 4.85M rows, <code>arXiv:2505.16319</code>) and KUET&apos;s
@@ -1089,30 +1065,30 @@ export default function BatchBachaoOS() {
                 <Cpu className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> View AI Audit
               </button>
             </div>
-            <div className="mt-6 rounded-xl border border-line bg-panel p-5 sm:p-6">
+            <div className="mt-6 rounded-md border border-line bg-panel p-5 sm:p-6">
               <AuditCharts />
             </div>
             <div className="mt-6">
               <div className="border-t border-line py-4 first:border-t-0">
                 <p className="section-label">Stage 01 · Imputation</p>
-                <h3 className="mt-1 text-sm font-semibold text-ink">LightGBM Censored Recovery</h3>
-                <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted">
+                <h3 className="mt-1 font-condensed text-[18px] font-semibold text-ink">LightGBM Censored Recovery</h3>
+                <p className="mt-1 max-w-3xl text-[14px] leading-relaxed text-muted">
                   Trained strictly on uncensored hours (<code>hours_stock_status == 0</code>). Reconstructs
                   OOS demand monotonically via <code>max(y_obs, f_imp(z))</code>.
                 </p>
               </div>
               <div className="border-t border-line py-4">
                 <p className="section-label">Stage 02 · Uncertainty</p>
-                <h3 className="mt-1 text-sm font-semibold text-ink">Non-Crossing Quantiles + Shocks</h3>
-                <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted">
+                <h3 className="mt-1 font-condensed text-[18px] font-semibold text-ink">Non-Crossing Quantiles + Shocks</h3>
+                <p className="mt-1 max-w-3xl text-[14px] leading-relaxed text-muted">
                   Three quantile models (<code>q10 / q50 / q90</code>) adjusted by bounded Bangladesh shock
                   multipliers <code>[0.50, 2.00]</code> over remaining DTE.
                 </p>
               </div>
               <div className="border-t border-line py-4">
                 <p className="section-label">Stage 03 · Optimization</p>
-                <h3 className="mt-1 text-sm font-semibold text-ink">SciPy HiGHS Dual-Channel MILP</h3>
-                <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted">
+                <h3 className="mt-1 font-condensed text-[18px] font-semibold text-ink">SciPy HiGHS Dual-Channel MILP</h3>
+                <p className="mt-1 max-w-3xl text-[14px] leading-relaxed text-muted">
                   Maximizes expected net contribution under strict stock conservation and 2-hour cutoff
                   buffers—issuing explicit blocks on unprofitable moves.
                 </p>
@@ -1123,20 +1099,20 @@ export default function BatchBachaoOS() {
 
         {view === 'challan' && (
           <div>
-            <div className="mt-16 flex flex-wrap items-start justify-between gap-3">
+            <div className="mt-8 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="font-banglaDisplay text-[28px] font-semibold leading-[1.05] text-ink">
                   ডেইলি এসআর লোডশিট / চালান
                 </h2>
                 <p className="mt-2 font-mono text-[11px] text-muted">
-                  Challan no — {challanNo} · {batch.depotName} ({batch.depotId}) · {batch.skuName} · Batch{' '}
-                  {batch.id} · Expires {batch.expDate}
+                  {batch.depotName} ({batch.depotId}) · {batch.skuName} · Batch {batch.id} · Expires{' '}
+                  {batch.expDate}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg border border-line px-2 py-0.5 font-mono text-[11px] font-semibold text-muted">
+                  <span className="rounded-md border border-line px-2 py-0.5 font-mono text-[11px] font-semibold text-muted">
                     মূসক ৬.৭ Ready
                   </span>
-                  <span className="rounded-lg border border-line px-2 py-0.5 font-mono text-[11px] font-semibold text-muted">
+                  <span className="rounded-md border border-line px-2 py-0.5 font-mono text-[11px] font-semibold text-muted">
                     {currentApproval === 'pending'
                       ? 'খসড়া / DRAFT'
                       : currentApproval === 'approved'
@@ -1149,8 +1125,8 @@ export default function BatchBachaoOS() {
                 <button type="button" onClick={copyBanglaChallan} className={btnSecondary}>
                   <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> Copy Bangla
                 </button>
-                <button type="button" onClick={() => window.print()} className={btnSecondary}>
-                  <Printer className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> Print Challan
+                <button type="button" onClick={() => window.print()} className={printPill}>
+                  <Printer className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> Print Challan
                 </button>
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(banglaChallanText)}`}
@@ -1164,16 +1140,30 @@ export default function BatchBachaoOS() {
               </div>
             </div>
 
-            <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-panel">
-              <table className="w-full text-left text-[13px]">
+            {/* Ticket stub — board panel, 18px radius; the totals sit below
+                a dashed perforation; signature line at the foot. */}
+            <div className="mt-6 overflow-x-auto rounded-[18px] border border-board-line bg-board-panel">
+              <table className="w-full text-left text-[14px]">
                 <thead>
-                  <tr className="border-b border-line font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                    <th className="px-5 py-3 font-semibold">দোকান / Outlet</th>
-                    <th className="px-4 py-3 font-semibold">বিট ও সময় (ETA)</th>
-                    <th className="px-4 py-3 text-right font-semibold">নিয়মিত</th>
-                    <th className="px-4 py-3 text-right font-semibold">ক্লিয়ারেন্স</th>
-                    <th className="px-4 py-3 font-semibold">ট্রেড অফার</th>
-                    <th className="px-5 py-3 text-right font-semibold">নিট উদ্ধার</th>
+                  <tr className="border-b border-line">
+                    <th className="px-5 py-3 font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-muted">
+                      দোকান / Outlet
+                    </th>
+                    <th className="px-4 py-3 font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-muted">
+                      বিট ও সময় (ETA)
+                    </th>
+                    <th className="px-4 py-3 text-right font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-muted">
+                      নিয়মিত
+                    </th>
+                    <th className="px-4 py-3 text-right font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-muted">
+                      ক্লিয়ারেন্স
+                    </th>
+                    <th className="px-4 py-3 font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-muted">
+                      ট্রেড অফার
+                    </th>
+                    <th className="px-5 py-3 text-right font-condensed text-[13px] font-semibold uppercase tracking-[2.5px] text-muted">
+                      নিট উদ্ধার
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1184,33 +1174,43 @@ export default function BatchBachaoOS() {
                     >
                       <td className="px-5 py-3">
                         <div className="font-bangla font-semibold text-ink">{r.nameBn}</div>
-                        <div className="text-xs text-muted">{r.nameEn}</div>
+                        <div className="text-[13px] text-muted">{r.nameEn}</div>
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-4 py-3 text-[13px]">
                         {r.beat} · <span className="font-mono">{r.etaLabel}</span>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">{r.reg}</td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-ink">
+                      <td className="px-4 py-3 text-right font-mono text-sm font-semibold tabular-nums">{r.reg}</td>
+                      <td className="px-4 py-3 text-right font-mono text-sm font-semibold tabular-nums text-ink">
                         {r.clr}
                       </td>
-                      <td className="px-4 py-3 text-xs">{r.offer}</td>
+                      <td className="px-4 py-3 text-[13px]">{r.offer}</td>
                       <td
-                        className={`px-5 py-3 text-right font-mono font-semibold tabular-nums ${
-                          r.decision.startsWith('BLOCK') ? 'text-bad' : 'text-good'
+                        className={`px-5 py-3 text-right font-mono text-sm font-semibold tabular-nums ${
+                          r.decision.startsWith('BLOCK') ? 'text-cancel' : 'text-ok'
                         }`}
                       >
-                        {r.decision.startsWith('BLOCK') ? 'স্থগিত (BLOCKED)' : `৳${r.recovery.toLocaleString('en-IN')}`}
+                        {r.decision.startsWith('BLOCK') ? 'স্থগিত (BLOCKED)' : <Taka value={r.recovery} />}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <div className="border-t border-line-strong px-5 py-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="section-label">Challan total · Trade Price</span>
-                  <span className="font-mono text-[20px] font-semibold tabular-nums text-ink">
-                    ৳{challanTotals.value.toLocaleString('en-IN')}
-                  </span>
+              <div className="border-t-2 border-dashed border-line px-5 py-4">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="section-label">Challan no</p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <FlapTiles value={batch.id} size="xs" />
+                      <span className="font-mono text-xs text-muted">/ {formatSnapshotDate(SNAPSHOT_DATE)}</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="section-label">Challan total · Trade Price</p>
+                    <div className="mt-2 flex items-start justify-end gap-2">
+                      <span className="font-mono text-[27px] font-bold leading-none text-muted">৳</span>
+                      <FlapTiles value={challanTotals.value.toLocaleString('en-IN')} size="sm" />
+                    </div>
+                  </div>
                 </div>
                 <div className="mt-3 border-t border-line">
                   <LabelValueRow label="Total packs" value={`${challanTotals.packs} packs`} />
@@ -1221,16 +1221,15 @@ export default function BatchBachaoOS() {
                   <LabelValueRow label="Held at depot" value={`${heldAtDepot} pcs`} />
                   <LabelValueRow
                     label="Projected net recovery"
-                    value={`৳${summary.recovery.toLocaleString('en-IN')}`}
+                    value={<Taka value={summary.recovery} signed={false} className="text-base" />}
                   />
                 </div>
               </div>
-            </div>
-
-            <div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted">
-              <div className="border-t border-line-strong pt-2">Depot Supervisor Signature &amp; Seal</div>
-              <div className="border-t border-line-strong pt-2 text-right">
-                Sales Representative (SR) Receipt Signature
+              <div className="grid grid-cols-2 gap-8 border-t border-line px-5 py-4 text-xs text-muted">
+                <div className="border-t border-line pt-2">Depot Supervisor Signature &amp; Seal</div>
+                <div className="border-t border-line pt-2 text-right">
+                  Sales Representative (SR) Receipt Signature
+                </div>
               </div>
             </div>
           </div>
@@ -1238,7 +1237,7 @@ export default function BatchBachaoOS() {
       </main>
 
       {/* Footer — every view ends here, never in a void. */}
-      <footer className="mx-auto mt-24 w-full max-w-[1240px] border-t border-line px-4 py-6 sm:px-6 print:hidden">
+      <footer className="mx-auto mt-16 w-full max-w-[1280px] border-t border-line px-4 py-6 sm:px-10 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-[11px] text-muted">BatchBachao · Aethermind 2026 · SDG 12.3</p>
           <p className="font-mono text-[11px] text-faint">

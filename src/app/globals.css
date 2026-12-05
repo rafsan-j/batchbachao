@@ -2,27 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* BatchBachao v3 — dark Linear / Raycast-style operations console.
-   One near-monochrome base + one signal colour (Burnt Peach #CB785D).
-   Hairlines carry structure; there are no drop shadows, no gradients,
-   no glass, no glow. Radius 8–12px for panels, 8px for controls. */
+/* BatchBachao v4 — Solari Departure Board (report §7, Theme D).
+   Build the board, not a generic dark dashboard with yellow added.
+   Tokens copied exactly from §7. ONE accent: signal yellow #F6C12E —
+   the 6px top strip, the clock, the featured map route, the single PRINT
+   pill, and 2px selected-row rules only. Semantic colours are
+   word-paired, never colour-alone. No gradients except the flap tile
+   gradient. No shadows except the flap tile drop shadow. */
 
 :root {
-  --base: #0a0b0d;
-  --panel: #101214;
-  --panel-raised: #16191d;
-  --panel-sunk: #0d0f11;
-  --ink: #ededef;
-  --ink-dim: #c6c9ce;
-  --muted: #8a8f98;
-  --faint: #6b7078;
-  --line: #1e2023;
-  --line-strong: #2a2e33;
-  --peach: #cb785d;
-  --peach-hover: #b85f45;
-  --good: #3fb27f;
-  --amber: #d9a514;
-  --bad: #e5484d;
+  --board: #141518;
+  --panel: #0a0a0b;
+  --page: #15171b;
+  --board-panel: #0b0c0e;
+  --flap-hi: #2e2f34;
+  --flap-mid: #232428;
+  --flap-lo: #1b1c1f;
+  --ink: #edebe4;
+  --sub: #b9b7ae;
+  --muted: #8e8c84;
+  --faint: #6e6c66;
+  --line: #26272b;
+  --board-line: #23262c;
+  --split: #050506;
+  --signal: #f6c12e;
+  --ok: #4ade80;
+  --late: #fb7c3c;
+  --cancel: #ff433d;
   /* Motion tokens. Never CSS default `ease`. */
   --motion-fast: 120ms;
   --motion-base: 200ms;
@@ -30,13 +36,12 @@
   --motion-slow: 400ms;
   --motion-slower: 600ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --flap-ease: cubic-bezier(0.55, 0.05, 0.55, 1);
 }
 
 html,
 body {
-  background-color: var(--base);
+  background-color: var(--page);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   scrollbar-gutter: stable;
@@ -53,7 +58,7 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--peach);
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
 
@@ -61,12 +66,27 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Section label — 11px uppercase, +0.08em, grey. The ONLY label style. */
+/* Section label — Barlow Condensed 13px/600, +2.5px tracking, uppercase.
+   The ONLY label style. */
 .section-label {
-  font-size: 11px;
+  font-family: var(--font-condensed), "Barlow Condensed", sans-serif;
+  font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 2.5px;
+  color: var(--muted);
+}
+
+/* Money — IBM Plex Mono 700, tabular, right-aligned where it sits.
+   The ৳ is set at 0.7em in --muted (Stripe/Mercury rule). */
+.money {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.money-cur {
+  font-size: 0.7em;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -78,44 +98,172 @@ textarea:focus-visible {
     color var(--motion-fast) ease;
 }
 
-/* Dotted leader between a ledger label and its figure. */
-.leader {
-  flex: 1 1 auto;
-  min-width: 12px;
-  border-bottom: 1px dotted var(--line-strong);
-  transform: translateY(-3px);
+/* ------------------------------------------------------------------ */
+/* Split-flap tiles — the board's signature. One tile per character,  */
+/* gradient housing, split line + hinge notches, drop shadow.         */
+/* Tiles: 30x46px / 34px (batch code), 24x37px / 27px (featured       */
+/* total), 18x28px / 19px (tags). Uppercase only — the component      */
+/* uppercases its value. Bangla stays OUT of flap cells.              */
+/* ------------------------------------------------------------------ */
+.flap-row {
+  display: inline-flex;
+  gap: 4px;
+}
+.flap-tile {
+  --tile-w: 30px;
+  --tile-h: 46px;
+  --tile-font: 34px;
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--tile-w);
+  height: var(--tile-h);
+  border-radius: 2.5px;
+  background: linear-gradient(180deg, var(--flap-hi) 0%, var(--flap-mid) 50%, var(--flap-lo) 100%);
+  box-shadow: 0 2px 1.2px rgba(0, 0, 0, 0.7);
+  font-family: var(--font-display), "Big Shoulders Display", sans-serif;
+  font-weight: 800;
+  font-size: var(--tile-font);
+  line-height: 1;
+  color: var(--ink);
+  text-transform: uppercase;
+}
+.flap-tile--sm {
+  --tile-w: 24px;
+  --tile-h: 37px;
+  --tile-font: 27px;
+}
+.flap-tile--xs {
+  --tile-w: 18px;
+  --tile-h: 28px;
+  --tile-font: 19px;
+}
+/* Phone: tiles shrink so a 12-character batch code still fits in one
+   row (12 x 22px + 11 x 3px = 297px < 358px content width at 390px). */
+@media (max-width: 640px) {
+  .flap-row {
+    gap: 3px;
+  }
+  .flap-tile {
+    --tile-w: 22px;
+    --tile-h: 34px;
+    --tile-font: 25px;
+  }
+  .flap-tile--sm {
+    --tile-w: 18px;
+    --tile-h: 28px;
+    --tile-font: 20px;
+  }
+  .flap-tile--xs {
+    --tile-w: 14px;
+    --tile-h: 22px;
+    --tile-font: 15px;
+  }
+}
+.flap-char {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 0;
+}
+/* Top half of the character — the flap that falls. Only tiles inside a
+   .flap-anim row animate; every other tile is a finished, static tile. */
+.flap-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  transform-origin: 50% 100%;
+  z-index: 1;
+}
+.flap-top > span {
+  display: block;
+  height: var(--tile-h);
+  line-height: var(--tile-h);
+  text-align: center;
+}
+.flap-anim .flap-top {
+  animation: flapFall 0.42s var(--flap-ease) both;
+}
+@keyframes flapFall {
+  from {
+    transform: perspective(220px) rotateX(-90deg);
+    filter: brightness(0.5);
+  }
+  to {
+    transform: perspective(220px) rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+/* Lower half overlaid black 16%. */
+.flap-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50%;
+  background: rgba(0, 0, 0, 0.16);
+  z-index: 2;
+  pointer-events: none;
+}
+/* 1.4px split line + 0.8px white line just beneath it + 2.5x4px hinge
+   notches at each end of the split. */
+.flap-split {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.4px;
+  margin-top: -0.7px;
+  background: var(--split);
+  box-shadow: 0 1.4px 0 rgba(255, 255, 255, 0.2);
+  z-index: 3;
+  pointer-events: none;
+}
+.flap-split::before,
+.flap-split::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 2.5px;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--split);
+}
+.flap-split::before {
+  left: 0;
+}
+.flap-split::after {
+  right: 0;
+}
+/* Cutoff-missed rows: the DEP time tiles carry the cancelled-red ink. */
+.flap-cancel .flap-char,
+.flap-cancel .flap-top > span {
+  color: var(--cancel);
 }
 
 /* ------------------------------------------------------------------ */
-/* Entrance — ONE orchestrated moment only. The hero (batch title /    */
-/* recovery figure) NEVER starts at opacity 0 — transform only, so the */
-/* LCP element is visible in first paint. Rows stagger 40–50ms, cap 5, */
-/* total < 800ms.                                                      */
+/* Live clock — mono 20px in --signal, ticking each second, blinking  */
+/* colon ≤ 1 Hz. No flap on the clock — a ticking flap is noise.      */
 /* ------------------------------------------------------------------ */
-@keyframes rise {
-  from {
-    transform: translateY(8px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-.rise {
-  animation: rise var(--motion-base) var(--ease-out) both;
-}
-
-@keyframes rowIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
+@keyframes colonBlink {
+  0%,
+  49% {
     opacity: 1;
-    transform: translateY(0);
+  }
+  50%,
+  100% {
+    opacity: 0.12;
   }
 }
-.row-in {
-  animation: rowIn var(--motion-base) var(--ease-out) both;
+.clock-colon {
+  animation: colonBlink 1s steps(1) infinite;
 }
 
 /* ------------------------------------------------------------------ */
@@ -142,93 +290,44 @@ textarea:focus-visible {
   border: 2px solid currentColor;
   outline: 1px solid currentColor;
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 /* ------------------------------------------------------------------ */
-/* Split-flap tiles — departure column ONLY. One tile per character,  */
-/* two-tone halves with a split line, on the dark console. On load    */
-/* the top half settles (72ms/flip, cells 26ms apart, rows 170ms      */
-/* apart via inline animation-delay). Without animation the tiles     */
-/* read as finished two-tone tiles. Bangla stays OUT of flap cells.   */
+/* Map route draw — once, 600ms ease-out, on load. Blocked (dashed)   */
+/* legs do not draw; they are static.                                  */
 /* ------------------------------------------------------------------ */
-.flap {
-  display: inline-block;
-  width: 0.62em;
-  height: 1.04em;
-  margin-right: 0.08em;
-  vertical-align: -0.14em;
-  position: relative;
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.flap-top,
-.flap-bottom {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 50%;
-  overflow: hidden;
-  display: flex;
-  justify-content: center;
-}
-.flap-top {
-  top: 0;
-  background: #1b1e22;
-  border-bottom: 1px solid #0a0b0d;
-  transform-origin: 50% 100%;
-  animation: flapSettle 72ms var(--ease-out) both;
-}
-.flap-bottom {
-  bottom: 0;
-  background: #101214;
-}
-.flap-top > span,
-.flap-bottom > span {
-  display: block;
-  height: 1.04em;
-  line-height: 1.04em;
-  font-size: 1em;
-}
-.flap-bottom > span {
-  transform: translateY(-0.52em);
-}
-@keyframes flapSettle {
+@keyframes routeDraw {
   from {
-    transform: perspective(220px) rotateX(-72deg);
-    filter: brightness(0.55);
+    stroke-dashoffset: 1;
   }
   to {
-    transform: perspective(220px) rotateX(0deg);
-    filter: brightness(1);
+    stroke-dashoffset: 0;
   }
 }
-/* Cutoff-missed rows: peach flap ink (peach on the dark board passes AA). */
-.flap-peach .flap-top > span,
-.flap-peach .flap-bottom > span {
-  color: var(--peach);
+.route-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: routeDraw 600ms ease-out both;
 }
 
 /* ------------------------------------------------------------------ */
-/* Live clock — mono, ticking each second, blinking colon ≤ 1 Hz.     */
+/* Audit-log append — 200ms fade. New entries are new DOM nodes, so   */
+/* the fade runs once per append and never replays on re-render.       */
 /* ------------------------------------------------------------------ */
-@keyframes colonBlink {
-  0%,
-  49% {
+@keyframes logIn {
+  from {
+    opacity: 0;
+  }
+  to {
     opacity: 1;
   }
-  50%,
-  100% {
-    opacity: 0.12;
-  }
 }
-.clock-colon {
-  animation: colonBlink 1s steps(1) infinite;
+.log-in {
+  animation: logIn 200ms ease-out both;
 }
 
-/* ------------------------------------------------------------------ */
-/* Modal / drawer entrance — opacity + translate only, exit faster.   */
-/* ------------------------------------------------------------------ */
+/* Modal / drawer entrance — opacity + translate only, exit faster. */
 @keyframes modalEnter {
   from {
     opacity: 0;
@@ -249,10 +348,10 @@ input[type="range"] {
   appearance: none;
   height: 4px;
   border-radius: 2px;
-  background: var(--line-strong);
+  background: var(--line);
 }
 input[type="range"]:focus-visible {
-  outline: 2px solid var(--peach);
+  outline: 2px solid var(--signal);
   outline-offset: 4px;
 }
 input[type="range"]::-webkit-slider-thumb {
@@ -284,14 +383,17 @@ input[type="range"]::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .tactile,
   .modal-enter,
-  .rise,
-  .row-in,
   .stamp-in,
   .flap-top,
-  .clock-colon {
+  .clock-colon,
+  .route-draw,
+  .log-in {
     animation: none !important;
     transition: none !important;
     transform: none !important;
+  }
+  .route-draw {
+    stroke-dashoffset: 0 !important;
   }
   .stamp {
     transform: rotate(-3deg);
@@ -310,15 +412,16 @@ input[type="range"]::-moz-range-thumb {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  /* The challan prints light: dark panels become white, ink becomes black. */
-  .bg-base,
+  /* The challan prints light: dark panels become white, ink becomes black,
+     flap tiles flatten to plain black type on white. */
+  .bg-page,
+  .bg-board,
   .bg-panel,
-  .bg-panel-raised,
-  .bg-panel-sunk {
+  .bg-board-panel {
     background: #ffffff !important;
   }
   .text-ink,
-  .text-ink-dim {
+  .text-sub {
     color: #111111 !important;
   }
   .text-muted,
@@ -326,7 +429,16 @@ input[type="range"]::-moz-range-thumb {
     color: #444444 !important;
   }
   .border-line,
-  .border-line-strong {
+  .border-board-line {
     border-color: #999999 !important;
+  }
+  .flap-tile {
+    background: #ffffff !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+  .flap-shade,
+  .flap-split {
+    display: none !important;
   }
 }

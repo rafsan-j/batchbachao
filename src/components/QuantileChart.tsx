@@ -4,23 +4,24 @@ import { useEffect, useState } from 'react';
 import type { OutletAllocation } from '@/data/fixtures';
 
 /**
- * QuantileChart v3 — small multiples, not a chart card. One mini strip
+ * QuantileChart v4 — small multiples, not a chart card. One mini strip
  * per outlet, same scale, direct-labelled endpoints; no axes, no
  * gridlines, no legend, no canvas. Bars animate by transform scaleX
  * only (400ms ease-out) — they mount at scaleX(0) and settle once, then
  * re-scale by transition when the shock scenario changes the values.
  * Every bar is direct-labelled with its name and value, so nothing is
- * carried by colour alone.
+ * carried by colour alone. Series colours are the Solari semantics:
+ * Naive faint, q10 delayed orange, P50 on-time green, Assigned ink.
  */
 const SERIES: {
   key: 'naivePacks' | 'q10Packs' | 'p50Packs' | 'assigned';
   label: string;
   color: string;
 }[] = [
-  { key: 'naivePacks', label: 'Naive', color: '#6B7078' },
-  { key: 'q10Packs', label: 'q10', color: '#D9A514' },
-  { key: 'p50Packs', label: 'P50', color: '#3FB27F' },
-  { key: 'assigned', label: 'Assigned', color: '#EDEDEF' },
+  { key: 'naivePacks', label: 'Naive', color: '#6E6C66' },
+  { key: 'q10Packs', label: 'q10', color: '#FB7C3C' },
+  { key: 'p50Packs', label: 'P50', color: '#4ADE80' },
+  { key: 'assigned', label: 'Assigned', color: '#EDEBE4' },
 ];
 
 export default function QuantileChart({ allocations }: { allocations: OutletAllocation[] }) {

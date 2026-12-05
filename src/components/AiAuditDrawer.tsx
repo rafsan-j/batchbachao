@@ -8,9 +8,9 @@ interface Props {
 }
 
 /**
- * AiAuditDrawer v3 — dark console drawer, hairline sections, no blur,
- * no shadow. Text unchanged from v1/v2. The Rule 5.3 note sits on a sunk
- * well instead of a colour wash: semantics stay words, not colour.
+ * AiAuditDrawer v4 — Solari board drawer, hairline sections, no blur,
+ * no shadow. Text unchanged from v1/v2/v3. The Rule 5.3 note sits on a
+ * board well instead of a colour wash: semantics stay words, not colour.
  */
 export default function AiAuditDrawer({ open, onClose }: Props) {
   if (!open) return null;
@@ -23,7 +23,7 @@ export default function AiAuditDrawer({ open, onClose }: Props) {
             <div className="flex items-center gap-2">
               <Cpu className="h-5 w-5 text-ink" strokeWidth={1.5} aria-hidden="true" />
               <div>
-                <h2 className="text-[15px] font-semibold text-ink">AI &amp; MILP Audit Drawer</h2>
+                <h2 className="font-condensed text-[17px] font-semibold text-ink">AI &amp; MILP Audit Drawer</h2>
                 <p className="font-mono text-[11px] text-muted">
                   Round 1 Static Preview · Live Engine Launches Dec 11
                 </p>
@@ -33,7 +33,7 @@ export default function AiAuditDrawer({ open, onClose }: Props) {
               type="button"
               onClick={onClose}
               aria-label="Close drawer"
-              className="tactile rounded-lg border border-line p-1.5 text-muted hover:bg-panel-raised hover:text-ink"
+              className="tactile rounded-md border border-line p-1.5 text-muted hover:bg-board hover:text-ink"
             >
               <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
@@ -41,7 +41,7 @@ export default function AiAuditDrawer({ open, onClose }: Props) {
 
           <div className="space-y-2 border-b border-line pb-4">
             <div className="section-label">Stage 1 — Censored Demand Recovery</div>
-            <p className="text-[13px] leading-relaxed text-muted">
+            <p className="text-[14px] leading-relaxed text-muted">
               Trained on <strong className="font-semibold text-ink">Dingdong-Inc/FreshRetailNet-50K</strong> (CC BY 4.0,
               4.85M rows). Stockouts reach 26% by 20:00, creating a{' '}
               <strong className="font-semibold text-ink">-7.37% WPE</strong> underestimation bias in naive DMS averages.
@@ -53,7 +53,7 @@ export default function AiAuditDrawer({ open, onClose }: Props) {
 
           <div className="space-y-2 border-b border-line pb-4">
             <div className="section-label">Stage 2 — Non-Crossing Quantiles + Shocks</div>
-            <p className="text-[13px] leading-relaxed text-muted">
+            <p className="text-[14px] leading-relaxed text-muted">
               Three LightGBM quantile models (<code>q10 / q50 / q90</code>) adjusted by bounded Bangladesh
               shock multipliers <code>[0.50, 2.00]</code> calibrated to precipitation, holidays, and clearance
               discounts.
@@ -62,7 +62,7 @@ export default function AiAuditDrawer({ open, onClose }: Props) {
 
           <div className="space-y-2">
             <div className="section-label">Stage 3 — Dual-Channel SciPy MILP</div>
-            <p className="text-[13px] leading-relaxed text-muted">
+            <p className="text-[14px] leading-relaxed text-muted">
               Aligned with KUET&apos;s Oct 2026 perishable clearance framework (
               <em>Cleaner Engineering &amp; Technology</em> 34, 101310). Solves exact integer allocations over
               regular and discounted channels, issuing <strong className="font-semibold text-ink">BLOCK MOVE</strong>{' '}
@@ -71,7 +71,7 @@ export default function AiAuditDrawer({ open, onClose }: Props) {
           </div>
         </div>
 
-        <div className="mt-6 flex items-start gap-2 rounded-lg bg-panel-sunk p-3.5 text-xs leading-relaxed text-ink-dim">
+        <div className="mt-6 flex items-start gap-2 rounded-md bg-board p-3.5 text-xs leading-relaxed text-sub">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ink" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Rule 5.3 Compliant: All numbers displayed in this Round 1 preview are deterministic static

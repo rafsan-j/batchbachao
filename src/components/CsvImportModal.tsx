@@ -11,11 +11,11 @@ interface Props {
 }
 
 /**
- * CsvImportModal v3 — dark console modal, hairline sections, no blur,
- * no shadow. Parser, validation and onImport are unchanged from v2
- * except one derived-date fix: imported batch expiry is now computed
- * from the 2026-12-05 snapshot (`5 + dteDays`), not the stale 12-04
- * base (`4 + dteDays`). Primary action is peach with ink text.
+ * CsvImportModal v4 — Solari board modal, hairline sections, no blur,
+ * no shadow. Parser, validation and onImport are unchanged from v3
+ * (snapshot 2026-12-05: imported batch expiry is `5 + dteDays`).
+ * Primary action is ink on board — yellow is reserved for the single
+ * PRINT pill on the challan, never a modal button.
  */
 export default function CsvImportModal({ open, onClose, onImport }: Props) {
   const [rawCsv, setRawCsv] = useState(SAMPLE_TALLY_CSV);
@@ -136,12 +136,12 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter w-full max-w-2xl space-y-4 rounded-xl border border-line bg-panel p-6">
+      <div className="modal-enter w-full max-w-2xl space-y-4 rounded-md border border-line bg-panel p-6">
         <div className="flex items-start justify-between border-b border-line pb-3">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-ink" strokeWidth={1.5} aria-hidden="true" />
             <div>
-              <h2 id="csv-modal-title" className="text-[15px] font-semibold text-ink">
+              <h2 id="csv-modal-title" className="font-condensed text-[17px] font-semibold text-ink">
                 TallyPrime / SalesLead CSV Drop-In
               </h2>
               <p className="font-mono text-[11px] text-muted">
@@ -153,7 +153,7 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
             type="button"
             onClick={onClose}
             aria-label="Close CSV modal"
-            className="tactile rounded-lg border border-line p-1.5 text-muted hover:bg-panel-raised hover:text-ink"
+            className="tactile rounded-md border border-line p-1.5 text-muted hover:bg-board hover:text-ink"
           >
             <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -161,7 +161,7 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <label htmlFor="csv-textarea" className="text-[13px] font-semibold text-ink">
+            <label htmlFor="csv-textarea" className="font-condensed text-[15px] font-semibold text-ink">
               Paste or Edit Tally/SalesLead Batch Rows
             </label>
             <button
@@ -170,7 +170,7 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
                 setRawCsv(SAMPLE_TALLY_CSV);
                 setError(null);
               }}
-              className="tactile font-mono text-[11px] font-semibold text-muted underline decoration-line-strong underline-offset-2 hover:text-ink"
+              className="tactile font-mono text-[11px] font-semibold text-muted underline decoration-line underline-offset-2 hover:text-ink"
             >
               Reset Preset CSV
             </button>
@@ -180,11 +180,11 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
             rows={5}
             value={rawCsv}
             onChange={(e) => setRawCsv(e.target.value)}
-            className="w-full rounded-lg border border-line bg-panel-sunk p-3 font-mono text-xs text-ink focus-visible:border-ink focus-visible:outline-none"
+            className="w-full rounded-md border border-line bg-board p-3 font-mono text-xs text-ink focus-visible:border-ink focus-visible:outline-none"
           />
           {error && (
             <div
-              className="flex items-center gap-2 rounded-lg border border-bad px-3 py-2 text-xs text-bad"
+              className="flex items-center gap-2 rounded-md border border-cancel px-3 py-2 text-xs text-cancel"
               role="alert"
             >
               <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -195,21 +195,21 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
 
         <div className="flex items-center justify-between border-t border-line pt-4">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
-            <CheckCircle2 className="h-3.5 w-3.5 text-good" strokeWidth={1.5} aria-hidden="true" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-ok" strokeWidth={1.5} aria-hidden="true" />
             Validates DTE &gt; 0 &amp; stock conservation live
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="tactile rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-muted hover:bg-panel-raised hover:text-ink"
+              className="tactile rounded-md border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-muted hover:bg-board hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={parseAndImport}
-              className="tactile inline-flex items-center gap-1.5 rounded-lg bg-peach px-3.5 py-1.5 text-xs font-semibold text-base hover:bg-peach-hover"
+              className="tactile inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-1.5 text-xs font-semibold text-board hover:bg-sub"
             >
               <Upload className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> Import Into Queue
             </button>

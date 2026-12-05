@@ -1,22 +1,25 @@
 import type { Config } from "tailwindcss";
 
 /**
- * BatchBachao v3 tokens — dark Linear / Raycast-style operations console.
- * One near-monochrome base (#0A0B0D / #101214 / #EDEDEF / #8A8F98) + one
- * signal colour: Burnt Peach #CB785D, used ONLY for the primary dispatch
- * action and the cutoff-missed signal (<5% of pixels). Status colours are
- * semantic only, carried as 8px dots + the word, never as row backgrounds.
- * Hairlines (#1E2023) carry structure; there are NO drop shadows.
- * Radius 8–12px for panels, 8px for controls.
+ * BatchBachao v4 tokens — Solari Departure Board (report §7, Theme D).
+ * Tokens copied exactly from §7. ONE accent: signal yellow #F6C12E —
+ * the 6px top strip, the clock, the featured map route, the single PRINT
+ * pill, and 2px selected-row rules only. Semantic colours are word-paired
+ * only, never colour-alone, never row backgrounds. No shadows anywhere
+ * except the flap tile drop shadow (in globals.css, not here).
+ * Radius: board 18px, inner panels 6px, controls 6px, tiles 2.5px.
  */
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       fontFamily: {
-        // UI — Inter, weights 400/600 only (3-step type scale, §REDESIGN.md).
-        sans: ["var(--font-inter)", "system-ui", "-apple-system", "sans-serif"],
-        // Data — IBM Plex Mono, tabular-nums, ALL figures / IDs / times.
+        // Flap/display — Big Shoulders Display 800, uppercase only.
+        display: ["var(--font-display)", "'Big Shoulders Display'", "sans-serif"],
+        // UI/labels/body — Barlow Condensed 500/600.
+        condensed: ["var(--font-condensed)", "'Barlow Condensed'", "sans-serif"],
+        sans: ["var(--font-condensed)", "'Barlow Condensed'", "sans-serif"],
+        // Money/table — IBM Plex Mono 500/600/700, tabular-nums.
         mono: [
           "var(--font-plex-mono)",
           "'Noto Sans Bengali'",
@@ -29,30 +32,21 @@ const config: Config = {
         banglaDisplay: ["var(--font-noto-sans-bengali)", "'Hind Siliguri'", "sans-serif"],
       },
       colors: {
-        base: "#0A0B0D", // page ground
-        panel: "#101214", // panel ground
-        "panel-raised": "#16191D", // hover / raised panel
-        "panel-sunk": "#0D0F11", // recessed wells, tracks
-        ink: "#EDEDEF", // primary text (near-white, never pure #FFF on fills)
-        "ink-dim": "#C6C9CE", // secondary text on dark
-        muted: "#8A8F98", // labels, meta — AA on #101214 at 11px+
-        faint: "#6B7078", // timestamps, footnotes
-        line: "#1E2023", // hairlines
-        "line-strong": "#2A2E33", // stronger hairlines, control borders
-        peach: {
-          DEFAULT: "#CB785D", // THE accent — primary dispatch action + cutoff-missed signal only
-          hover: "#B85F45",
-        },
-        good: "#3FB27F", // dispatched / GO — dot + word only
-        amber: "#D9A514", // waiting / HOLD — dot + word only
-        bad: "#E5484D", // exception / BLOCKED — dot + word only
-        flap: {
-          top: "#1B1E22", // split-flap tile, top half (slightly lighter)
-          bottom: "#101214", // split-flap tile, bottom half
-          ink: "#EDEDEF", // flap characters
-          dim: "#8A8F98", // secondary text on the board
-          track: "rgba(237,237,239,0.14)", // q10 bar track
-        },
+        page: "#15171B", // page behind the board
+        board: "#141518", // board ground
+        panel: "#0A0A0B", // matte panel
+        "board-panel": "#0B0C0E", // featured board panel
+        ink: "#EDEBE4", // flap white — primary text
+        sub: "#B9B7AE", // subtitle text
+        muted: "#8E8C84", // muted text
+        faint: "#6E6C66", // source / faintest text
+        line: "#26272B", // gridlines / rules
+        "board-line": "#23262C", // board panel border
+        split: "#050506", // flap split line
+        signal: "#F6C12E", // THE accent — strip, clock, featured route, PRINT pill
+        ok: "#4ADE80", // on-time / GO — word-paired only
+        late: "#FB7C3C", // delayed / HOLD — word-paired only
+        cancel: "#FF433D", // cancelled / cutoff missed — word-paired only
       },
     },
   },
