@@ -31,7 +31,10 @@ import {
   type ScaleKey,
   type ShockKey,
 } from '@/data/fixtures';
-import QuantileChart from '@/components/QuantileChart';
+const QuantileChart = dynamic(() => import('@/components/QuantileChart'), {
+  ssr: false,
+  loading: () => <div className="flex h-[260px] items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-500">Loading Quantile Chart...</div>,
+});
 const AuditCharts = dynamic(() => import('@/components/AuditCharts'), {
   ssr: false,
   loading: () => <div className="flex h-[260px] items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-500">Loading FreshRetailNet-50K Benchmarks...</div>,
