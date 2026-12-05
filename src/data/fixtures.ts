@@ -13,7 +13,7 @@ export type ScaleKey = 'batch' | 'hub' | 'network';
 export type DecisionType = 'ALLOCATE' | 'DUAL-CHANNEL CLEAR' | 'BLOCK MOVE' | 'BLOCKED: CUTOFF MISSED';
 export type ApprovalStatus = 'pending' | 'approved' | 'dispatched';
 
-export const SNAPSHOT_DATE = '2026-12-04';
+export const SNAPSHOT_DATE = '2026-12-05';
 
 export const DIVISIONS: { key: CityKey; label: string; bn: string; pilot?: boolean }[] = [
   { key: 'dhaka', label: 'Dhaka', bn: 'ঢাকা', pilot: true },

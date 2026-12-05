@@ -1,36 +1,26 @@
 import type { Metadata } from "next";
 import {
-  Fraunces,
-  Hind_Siliguri,
+  Inter,
   IBM_Plex_Mono,
-  Newsreader,
-  Noto_Serif_Bengali,
+  Hind_Siliguri,
+  Noto_Sans_Bengali,
 } from "next/font/google";
 import "./globals.css";
 
 /**
- * v2 type system (report §4.2):
- * - Fraunces — display, batch name + recovery figure ONLY.
- * - Newsreader — body / reading (rationale, audit prose, shock notes).
- * - IBM Plex Mono — ALL data: figures, IDs, times, labels (tabular-nums).
- * - Noto Serif Bengali — Bangla display (outlet/area names at larger sizes).
- * - Hind Siliguri — small Bangla UI.
+ * v3 type system — dark Linear / Raycast console, 3 steps only:
+ * - Inter (400/600) — ALL UI text. No serif display face anywhere.
+ * - IBM Plex Mono (400/500/600, tabular-nums) — ALL figures, IDs, times.
+ * - Hind Siliguri — Bangla UI. Noto Sans Bengali — Bangla display.
  * Bengali faces load with the `bengali` subset, so next/font emits
  * unicode-range U+0980–09FF for them and Latin pages don't pay for them.
  * display: swap everywhere.
  */
-const fraunces = Fraunces({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["600", "700", "800", "900"],
+  weight: ["400", "600"],
   display: "swap",
-  variable: "--font-fraunces",
-});
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-newsreader",
+  variable: "--font-inter",
 });
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -38,17 +28,17 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
   variable: "--font-plex-mono",
 });
-const notoSerifBengali = Noto_Serif_Bengali({
-  subsets: ["bengali"],
-  weight: ["400", "600", "700"],
-  display: "swap",
-  variable: "--font-noto-serif-bengali",
-});
 const hindSiliguri = Hind_Siliguri({
   subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "600"],
   display: "swap",
   variable: "--font-hind",
+});
+const notoSansBengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  weight: ["400", "600"],
+  display: "swap",
+  variable: "--font-noto-sans-bengali",
 });
 
 export const metadata: Metadata = {
@@ -67,9 +57,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${newsreader.variable} ${plexMono.variable} ${notoSerifBengali.variable} ${hindSiliguri.variable}`}
+      className={`${inter.variable} ${plexMono.variable} ${hindSiliguri.variable} ${notoSansBengali.variable}`}
     >
-      <body className="min-h-screen bg-paper font-body text-ink antialiased">{children}</body>
+      <body className="min-h-screen bg-base font-sans text-ink antialiased">{children}</body>
     </html>
   );
 }

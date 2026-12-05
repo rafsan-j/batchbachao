@@ -2,28 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
-/* BatchBachao v2 — broadsheet paper / ink / one peach accent.
-   Tokens: report §4.4. Structure comes from three weights of rule
-   (4px masthead, 2px section, 1px column head, hairline rows, dotted
-   leaders) instead of shadows. Radius: 0 for table/board, 2px for
-   controls, 10px only for the dark Solari board inset. */
+/* BatchBachao v3 — dark Linear / Raycast-style operations console.
+   One near-monochrome base + one signal colour (Burnt Peach #CB785D).
+   Hairlines carry structure; there are no drop shadows, no gradients,
+   no glass, no glow. Radius 8–12px for panels, 8px for controls. */
 
 :root {
-  --paper: #f3ede0;
-  --paper-raised: #faf6ec;
-  --paper-sunk: #e9e2d2;
-  --ink: #1e1a16;
-  --ink-muted: #6b645a;
-  --rule: #d8d0be;
-  --margin: #b3261e;
+  --base: #0a0b0d;
+  --panel: #101214;
+  --panel-raised: #16191d;
+  --panel-sunk: #0d0f11;
+  --ink: #ededef;
+  --ink-dim: #c6c9ce;
+  --muted: #8a8f98;
+  --faint: #6b7078;
+  --line: #1e2023;
+  --line-strong: #2a2e33;
   --peach: #cb785d;
   --peach-hover: #b85f45;
-  --good: #1b6b3a;
-  --bad: #b3261e;
-  --amber: #9a6a00;
-  --board: #141311;
-  --board-flap: #f4efe2;
-  /* Motion tokens — report §3.1. Never CSS default `ease`. */
+  --good: #3fb27f;
+  --amber: #d9a514;
+  --bad: #e5484d;
+  /* Motion tokens. Never CSS default `ease`. */
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-medium: 280ms;
@@ -36,11 +36,7 @@
 
 html,
 body {
-  background-color: var(--paper);
-  /* Paper grain: one feTurbulence layer, baked at very low alpha, on the
-     page ground only — never over text. (Report §4.4: grain + red margin
-     line + dotted leaders are the tactile signature; all three or none.) */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  background-color: var(--base);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   scrollbar-gutter: stable;
@@ -65,16 +61,20 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Display face: Fraunces with its optical axes settled (SOFT 0, WONK 0).
-   next/font serves the variable file; these settings are ignored harmlessly
-   if a given axis is not present in the served instance. */
-.font-display {
-  font-variation-settings: "opsz" 100, "SOFT" 0, "WONK" 0;
+/* Section label — 11px uppercase, +0.08em, grey. The ONLY label style. */
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
 }
 
 /* Press feedback is a colour change only — no scale, no rotate. */
 .tactile {
-  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
     color var(--motion-fast) ease;
 }
 
@@ -82,51 +82,56 @@ textarea:focus-visible {
 .leader {
   flex: 1 1 auto;
   min-width: 12px;
-  border-bottom: 1px dotted var(--rule);
+  border-bottom: 1px dotted var(--line-strong);
   transform: translateY(-3px);
 }
 
 /* ------------------------------------------------------------------ */
-/* Entrance — ONE orchestrated moment only (report §3.2).             */
-/* Masthead rule draws (scaleX), then the batch name rises, then the  */
-/* board rows stagger. Total < 800ms. The hero (batch name / recovery */
-/* figure) NEVER starts at opacity 0 — transform only, so the LCP     */
-/* element is visible in first paint.                                 */
+/* Entrance — ONE orchestrated moment only. The hero (batch title /    */
+/* recovery figure) NEVER starts at opacity 0 — transform only, so the */
+/* LCP element is visible in first paint. Rows stagger 40–50ms, cap 5, */
+/* total < 800ms.                                                      */
 /* ------------------------------------------------------------------ */
-@keyframes ruleDraw {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-.rule-draw {
-  transform-origin: left center;
-  animation: ruleDraw var(--motion-base) var(--ease-out) both;
-}
-
 @keyframes rise {
-  from { transform: translateY(8px); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(8px);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 .rise {
   animation: rise var(--motion-base) var(--ease-out) both;
 }
 
 @keyframes rowIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .row-in {
   animation: rowIn var(--motion-base) var(--ease-out) both;
 }
 
 /* ------------------------------------------------------------------ */
-/* Rubber stamp — DRAFT → APPROVED → DISPATCHED (report §3.2).        */
-/* 200ms landing: scale 1.4 / rotate −8deg → scale 1 / rotate −3deg,  */
-/* 2px double-ring border. The stamp element is re-keyed on state     */
-/* change so the landing replays.                                      */
+/* Rubber stamp — DRAFT → APPROVED → DISPATCHED. 200ms landing:       */
+/* scale 1.4 / rotate −8deg → scale 1 / rotate −3deg, 2px double-ring */
+/* border. Re-keyed on state change so the landing replays.           */
 /* ------------------------------------------------------------------ */
 @keyframes stampIn {
-  from { opacity: 0; transform: scale(1.4) rotate(-8deg); }
-  to { opacity: 1; transform: scale(1) rotate(-3deg); }
+  from {
+    opacity: 0;
+    transform: scale(1.4) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
 }
 .stamp-in {
   animation: stampIn var(--motion-base) var(--ease-out) both;
@@ -137,15 +142,15 @@ textarea:focus-visible {
   border: 2px solid currentColor;
   outline: 1px solid currentColor;
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 8px;
 }
 
 /* ------------------------------------------------------------------ */
-/* Split-flap tiles — departure column ONLY (report §3.2).            */
-/* Each character is a two-tone tile with a split line; on load the    */
-/* top half settles (72ms/flip, cells 26ms apart, rows 170ms apart    */
-/* via inline animation-delay). Without animation the tiles read as    */
-/* finished two-tone tiles. Bangla stays OUT of flap cells.            */
+/* Split-flap tiles — departure column ONLY. One tile per character,  */
+/* two-tone halves with a split line, on the dark console. On load    */
+/* the top half settles (72ms/flip, cells 26ms apart, rows 170ms      */
+/* apart via inline animation-delay). Without animation the tiles     */
+/* read as finished two-tone tiles. Bangla stays OUT of flap cells.   */
 /* ------------------------------------------------------------------ */
 .flap {
   display: inline-block;
@@ -169,14 +174,14 @@ textarea:focus-visible {
 }
 .flap-top {
   top: 0;
-  background: #232220;
-  border-bottom: 1px solid #141311;
+  background: #1b1e22;
+  border-bottom: 1px solid #0a0b0d;
   transform-origin: 50% 100%;
   animation: flapSettle 72ms var(--ease-out) both;
 }
 .flap-bottom {
   bottom: 0;
-  background: #141311;
+  background: #101214;
 }
 .flap-top > span,
 .flap-bottom > span {
@@ -189,8 +194,14 @@ textarea:focus-visible {
   transform: translateY(-0.52em);
 }
 @keyframes flapSettle {
-  from { transform: perspective(220px) rotateX(-72deg); filter: brightness(0.55); }
-  to { transform: perspective(220px) rotateX(0deg); filter: brightness(1); }
+  from {
+    transform: perspective(220px) rotateX(-72deg);
+    filter: brightness(0.55);
+  }
+  to {
+    transform: perspective(220px) rotateX(0deg);
+    filter: brightness(1);
+  }
 }
 /* Cutoff-missed rows: peach flap ink (peach on the dark board passes AA). */
 .flap-peach .flap-top > span,
@@ -202,74 +213,43 @@ textarea:focus-visible {
 /* Live clock — mono, ticking each second, blinking colon ≤ 1 Hz.     */
 /* ------------------------------------------------------------------ */
 @keyframes colonBlink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.12; }
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.12;
+  }
 }
 .clock-colon {
   animation: colonBlink 1s steps(1) infinite;
 }
 
 /* ------------------------------------------------------------------ */
-/* Ticket — Concept D (report §5). Perforated stub, mask notches,     */
-/* barcode, rotated −1.1° — only here. The mask cuts two semicircular */
-/* notches (R 12px) on the top and bottom edges at the perforation    */
-/* line; if mask compositing is unsupported the ticket still renders  */
-/* whole, just without the notches.                                   */
-/* ------------------------------------------------------------------ */
-.ticket {
-  --stub-w: 180px;
-  --perf-x: calc(100% - var(--stub-w));
-  -webkit-mask-image:
-    radial-gradient(circle 12px at var(--perf-x) 0, transparent 11.5px, #000 12.5px),
-    radial-gradient(circle 12px at var(--perf-x) 100%, transparent 11.5px, #000 12.5px);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    radial-gradient(circle 12px at var(--perf-x) 0, transparent 11.5px, #000 12.5px),
-    radial-gradient(circle 12px at var(--perf-x) 100%, transparent 11.5px, #000 12.5px);
-  mask-composite: intersect;
-  transform: rotate(-1.1deg);
-}
-@media (min-width: 640px) {
-  .ticket {
-    --stub-w: 260px;
-  }
-}
-.ticket-perf {
-  border-left: 2px dashed var(--rule);
-}
-.barcode {
-  height: 36px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--ink) 0 2px,
-    transparent 2px 5px,
-    var(--ink) 5px 6px,
-    transparent 6px 9px,
-    var(--ink) 9px 12px,
-    transparent 12px 14px,
-    var(--ink) 14px 15px,
-    transparent 15px 19px
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Modal / drawer entrance — opacity + translate only, exit faster.   */
 /* ------------------------------------------------------------------ */
 @keyframes modalEnter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .modal-enter {
   animation: modalEnter var(--motion-base) var(--ease-out) forwards;
 }
 
-/* Range sliders — 2px-radius track, square-ish ink thumb. */
+/* Range sliders — dark track, square-ish light thumb. */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
   border-radius: 2px;
-  background: var(--rule);
+  background: var(--line-strong);
 }
 input[type="range"]:focus-visible {
   outline: 2px solid var(--peach);
@@ -280,17 +260,17 @@ input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
-  border-radius: 2px;
+  border-radius: 8px;
   background: var(--ink);
-  border: 2px solid var(--paper-raised);
+  border: 2px solid var(--panel);
   cursor: pointer;
 }
 input[type="range"]::-moz-range-thumb {
   width: 16px;
   height: 16px;
-  border-radius: 2px;
+  border-radius: 8px;
   background: var(--ink);
-  border: 2px solid var(--paper-raised);
+  border: 2px solid var(--panel);
   cursor: pointer;
 }
 
@@ -304,7 +284,6 @@ input[type="range"]::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .tactile,
   .modal-enter,
-  .rule-draw,
   .rise,
   .row-in,
   .stamp-in,
@@ -317,21 +296,37 @@ input[type="range"]::-moz-range-thumb {
   .stamp {
     transform: rotate(-3deg);
   }
-  .ticket {
-    transform: none;
-  }
 }
 
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
   html,
   body {
     background: #ffffff !important;
-    background-image: none !important;
+    color: #111111 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .ticket {
-    transform: none;
+  /* The challan prints light: dark panels become white, ink becomes black. */
+  .bg-base,
+  .bg-panel,
+  .bg-panel-raised,
+  .bg-panel-sunk {
+    background: #ffffff !important;
+  }
+  .text-ink,
+  .text-ink-dim {
+    color: #111111 !important;
+  }
+  .text-muted,
+  .text-faint {
+    color: #444444 !important;
+  }
+  .border-line,
+  .border-line-strong {
+    border-color: #999999 !important;
   }
 }
