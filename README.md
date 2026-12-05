@@ -6,12 +6,12 @@
 - **License:** MIT License (`LICENSE`)
 
 > **Round 1 Static Mockup Compliance (Rulebook Sections 3.2 & 5.3):**
-> This repository was created on/after November 25, 2026 and contains **only the static Round 1 frontend prototype and architectural documentation** using deterministic JSON fixtures (`SNAPSHOT_DATE = 2026-12-04`). Zero backend, database, API integration, or AI/ML code is included prior to December 11, 2026 at 12:00 PM.
+> This repository was created on/after November 25, 2026 and contains **only the static Round 1 frontend prototype and architectural documentation** using deterministic JSON fixtures (`SNAPSHOT_DATE = 2026-12-05`). Zero backend, database, API integration, or AI/ML code is included prior to December 11, 2026 at 12:00 PM.
 
 ## Round 1 Submission Links
-- **Live Interactive Demo (Vercel):** `[INSERT_VERCEL_LIVE_URL]`
+- **Live Interactive Demo (Vercel):** `https://batchbachao-eight.vercel.app/`
 - **3-Minute Pitch Video (YouTube):** `[INSERT_YOUTUBE_PITCH_URL]`
-- **7-Slide Lean Canvas Deck (Google Drive PDF):** `[INSERT_GOOGLE_DRIVE_PDF_URL]`
+- **7-Slide Lean Canvas Deck (Google Drive PDF):** `https://drive.google.com/file/d/16LHGbFqkc8CN89gSvB9PDYCXSQwVpizx/view?usp=drivesdk`
 
 ---
 
