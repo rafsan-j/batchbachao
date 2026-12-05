@@ -65,6 +65,26 @@ export default function RouteMap({
   const groupRef = useRef<L.LayerGroup | null>(null);
   const markersRef = useRef<Record<string, L.CircleMarker>>({});
   const tilesLoadedRef = useRef(0);
+  const boundsRef = useRef<[number, number][]>([]);
+  const fittedRef = useRef(false);
+
+  // Fit the view to the beat — but ONLY once the container has a real
+  // size. Fitting on a 0×0 container (first paint, before the grid
+  // and fonts settle) makes Leaflet compute a world/country zoom and
+  // stick there; invalidateSize() alone never re-fits. So: gate on
+  // clientWidth/clientHeight, retry on animation frames until laid
+  // out, and re-fit from the ResizeObserver if layout shifts later.
+  const fitMap = () => {
+    const m = mapRef.current;
+    const el = ref.current;
+    if (!m || !el || el.clientWidth === 0 || el.clientHeight === 0)
+      return false;
+    m.invalidateSize();
+    const b = boundsRef.current;
+    if (b.length > 1) m.fitBounds(b, { padding: [36, 36], maxZoom: 13 });
+    fittedRef.current = true;
+    return true;
+  };
 
   useEffect(() => {
     const el = ref.current;
@@ -98,7 +118,10 @@ export default function RouteMap({
     groupRef.current = L.layerGroup().addTo(m);
     mapRef.current = m;
 
-    const ro = new ResizeObserver(() => m.invalidateSize());
+    const ro = new ResizeObserver(() => {
+      m.invalidateSize();
+      if (!fittedRef.current) fitMap();
+    });
     ro.observe(el);
 
     return () => {
@@ -171,7 +194,19 @@ export default function RouteMap({
     });
 
     m.invalidateSize();
-    if (bounds.length > 1) m.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+    boundsRef.current = bounds;
+    fittedRef.current = false;
+    // Fit now if laid out; otherwise retry on frames until it is.
+    // (Without this, the first-paint fit runs on a 0-width container
+    // and the map stays at world zoom until a reload.)
+    if (!fitMap()) {
+      let tries = 0;
+      const retry = () => {
+        tries += 1;
+        if (!fitMap() && tries < 40) requestAnimationFrame(retry);
+      };
+      requestAnimationFrame(retry);
+    }
   }, [batch, allocations, selectedOutletId]);
 
   useEffect(() => {

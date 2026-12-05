@@ -345,7 +345,7 @@ textarea:focus-visible {
    keeps water blue and roads readable on near-black. Scoped to the
    tile pane only — markers, routes and popups are untouched. */
 .leaflet-dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) saturate(0.7);
+  filter: invert(1) hue-rotate(180deg) brightness(1) saturate(0.8);
 }
 
 /* ------------------------------------------------------------------ */
