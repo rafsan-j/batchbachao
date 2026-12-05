@@ -9,13 +9,20 @@ import type { BatchItem, DecisionType, OutletAllocation } from '@/data/fixtures'
  * (pre-redesign, commit a49107a1), restyled for the v4 Solari board.
  * The v1–v4 schematic SVG was a placeholder; the real map uses tiles.
  *
- * Tiles: CARTO dark_all (dark basemap, matches the near-black board).
- * Fallback: OpenStreetMap standard tiles, added on tileerror AND by a
- * 6s watchdog if zero tiles load (the original failure mode was partial
- * tiles that never errored, so the fallback never fired and the panel
- * stayed blank). `leaflet/dist/leaflet.css` is imported in layout.tsx —
- * without it Leaflet's panes/tiles have no positioning and the map
- * renders as an empty box.
+ * Tiles: OpenStreetMap standard tiles, darkened with a CSS filter
+ * (`.leaflet-tile-pane` invert + hue-rotate in globals.css) so the
+ * light basemap reads as a dark board. CARTO dark_all was tried first
+ * and FAILED live: basemaps.cartocdn.com now returns an "API KEY
+ * REQUIRED" watermark tile (HTTP 200, so no tileerror fired and the
+ * 6s watchdog never tripped — a loaded watermark counts as loaded).
+ * OSM needs no key. Fallback: Esri World Street Map, added on
+ * tileerror AND by a 6s watchdog if zero tiles load. The caption sits
+ * BELOW the map, never over it (the old absolute overlay covered the
+ * depot marker and the attribution line).
+ *
+ * `leaflet/dist/leaflet.css` is imported in layout.tsx — without it
+ * Leaflet's panes/tiles have no positioning and the map renders as
+ * an empty box.
  *
  * Routes/markers use the Solari decision colours; the featured route
  * (selected outlet, else first ALLOCATE leg, else first leg) is drawn
@@ -36,10 +43,9 @@ const LEGEND: { label: string; color: string }[] = [
   { label: 'Cutoff missed', color: '#FF433D' },
 ];
 
-const DARK_TILES =
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const DARK_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const LIGHT_FALLBACK =
-  'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>\"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
@@ -70,14 +76,13 @@ export default function RouteMap({
       if (fellBack) return;
       fellBack = true;
       L.tileLayer(LIGHT_FALLBACK, {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18,
       }).addTo(m);
     };
     const dark = L.tileLayer(DARK_TILES, {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      subdomains: 'abcd',
-      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
     });
     dark.on('tileerror', addFallback);
     dark.on('tileload', () => {
@@ -199,10 +204,10 @@ export default function RouteMap({
           ref={ref}
           className="leaflet-dark relative isolate z-0 h-full w-full overflow-hidden rounded-[6px] bg-panel"
         />
-        <p className="pointer-events-none absolute bottom-2 left-3 z-[500] rounded-sm bg-panel/85 px-1.5 py-0.5 font-mono text-[11px] text-muted">
-          Live map — CARTO dark tiles · positions from fixture lat/lng.
-        </p>
       </div>
+      <p className="pt-2 font-mono text-[11px] text-muted">
+        Live map — OpenStreetMap, darkened to match the board · positions from fixture lat/lng.
+      </p>
     </div>
   );
 }

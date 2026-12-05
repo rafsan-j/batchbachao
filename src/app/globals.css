@@ -341,6 +341,12 @@ textarea:focus-visible {
   background: #0a0a0b;
   font-family: var(--font-plex-mono), ui-monospace, monospace;
 }
+/* Darken the light OSM/Esri tiles to the board: invert + hue-rotate
+   keeps water blue and roads readable on near-black. Scoped to the
+   tile pane only — markers, routes and popups are untouched. */
+.leaflet-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) saturate(0.7);
+}
 
 /* ------------------------------------------------------------------ */
 /* Audit-log append — 200ms fade. New entries are new DOM nodes, so   */
