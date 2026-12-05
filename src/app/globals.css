@@ -2,77 +2,277 @@
 @tailwind components;
 @tailwind utilities;
 
-/* BatchBachao design tokens — Agentman App Styleguide (warm neutrals, Burnt Peach brand).
-   Single source of truth: tailwind.config.ts maps these to bg-canvas, bg-surface,
-   bg-muted, border-line, text-ink, text-grey, text-faint, bg-primary, bg-primary-soft. */
+/* BatchBachao v2 — broadsheet paper / ink / one peach accent.
+   Tokens: report §4.4. Structure comes from three weights of rule
+   (4px masthead, 2px section, 1px column head, hairline rows, dotted
+   leaders) instead of shadows. Radius: 0 for table/board, 2px for
+   controls, 10px only for the dark Solari board inset. */
+
 :root {
-  --canvas: #faf7f2;
-  --surface: #ffffff;
-  --muted: #f1ebe1;
-  --line: #e5ddcf;
-  --ink: #211d19;
-  --grey: #6b6259;
-  --faint: #8a8175;
-  --primary: #cb785d;
-  --primary-hover: #b85f45;
-  --primary-soft: #f9e9e2;
-  --success: #047857;
-  --danger: #dc2626;
-  --warning: #d97706;
-  --info: #1d4ed8;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --paper: #f3ede0;
+  --paper-raised: #faf6ec;
+  --paper-sunk: #e9e2d2;
+  --ink: #1e1a16;
+  --ink-muted: #6b645a;
+  --rule: #d8d0be;
+  --margin: #b3261e;
+  --peach: #cb785d;
+  --peach-hover: #b85f45;
+  --good: #1b6b3a;
+  --bad: #b3261e;
+  --amber: #9a6a00;
+  --board: #141311;
+  --board-flap: #f4efe2;
+  /* Motion tokens — report §3.1. Never CSS default `ease`. */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-medium: 280ms;
+  --motion-slow: 400ms;
+  --motion-slower: 600ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
 }
 
-html, body {
-  background: var(--canvas);
+html,
+body {
+  background-color: var(--paper);
+  /* Paper grain: one feTurbulence layer, baked at very low alpha, on the
+     page ground only — never over text. (Report §4.4: grain + red margin
+     line + dotted leaders are the tactile signature; all three or none.) */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
   color: var(--ink);
-  font-feature-settings: "cv02", "cv03", "cv04", "tnum";
   -webkit-font-smoothing: antialiased;
   scrollbar-gutter: stable;
 }
 
-button, a, select, input {
+button,
+a,
+select,
+input {
   touch-action: manipulation;
 }
 
-button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--primary);
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--peach);
   outline-offset: 2px;
 }
 
-.tabular-nums { font-variant-numeric: tabular-nums; }
-
-/* Press feedback is a colour change only — no scale, no rotate, no motion gimmicks. */
-.tactile {
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
+/* Display face: Fraunces with its optical axes settled (SOFT 0, WONK 0).
+   next/font serves the variable file; these settings are ignored harmlessly
+   if a given axis is not present in the served instance. */
+.font-display {
+  font-variation-settings: "opsz" 100, "SOFT" 0, "WONK" 0;
+}
+
+/* Press feedback is a colour change only — no scale, no rotate. */
+.tactile {
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+/* Dotted leader between a ledger label and its figure. */
+.leader {
+  flex: 1 1 auto;
+  min-width: 12px;
+  border-bottom: 1px dotted var(--rule);
+  transform: translateY(-3px);
+}
+
+/* ------------------------------------------------------------------ */
+/* Entrance — ONE orchestrated moment only (report §3.2).             */
+/* Masthead rule draws (scaleX), then the batch name rises, then the  */
+/* board rows stagger. Total < 800ms. The hero (batch name / recovery */
+/* figure) NEVER starts at opacity 0 — transform only, so the LCP     */
+/* element is visible in first paint.                                 */
+/* ------------------------------------------------------------------ */
+@keyframes ruleDraw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.rule-draw {
+  transform-origin: left center;
+  animation: ruleDraw var(--motion-base) var(--ease-out) both;
+}
+
+@keyframes rise {
+  from { transform: translateY(8px); }
+  to { transform: translateY(0); }
+}
+.rise {
+  animation: rise var(--motion-base) var(--ease-out) both;
+}
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.row-in {
+  animation: rowIn var(--motion-base) var(--ease-out) both;
+}
+
+/* ------------------------------------------------------------------ */
+/* Rubber stamp — DRAFT → APPROVED → DISPATCHED (report §3.2).        */
+/* 200ms landing: scale 1.4 / rotate −8deg → scale 1 / rotate −3deg,  */
+/* 2px double-ring border. The stamp element is re-keyed on state     */
+/* change so the landing replays.                                      */
+/* ------------------------------------------------------------------ */
+@keyframes stampIn {
+  from { opacity: 0; transform: scale(1.4) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(-3deg); }
+}
+.stamp-in {
+  animation: stampIn var(--motion-base) var(--ease-out) both;
+}
+.stamp {
+  display: inline-block;
+  transform: rotate(-3deg);
+  border: 2px solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Split-flap tiles — departure column ONLY (report §3.2).            */
+/* Each character is a two-tone tile with a split line; on load the    */
+/* top half settles (72ms/flip, cells 26ms apart, rows 170ms apart    */
+/* via inline animation-delay). Without animation the tiles read as    */
+/* finished two-tone tiles. Bangla stays OUT of flap cells.            */
+/* ------------------------------------------------------------------ */
+.flap {
+  display: inline-block;
+  width: 0.62em;
+  height: 1.04em;
+  margin-right: 0.08em;
+  vertical-align: -0.14em;
+  position: relative;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.flap-top,
+.flap-bottom {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+.flap-top {
+  top: 0;
+  background: #232220;
+  border-bottom: 1px solid #141311;
+  transform-origin: 50% 100%;
+  animation: flapSettle 72ms var(--ease-out) both;
+}
+.flap-bottom {
+  bottom: 0;
+  background: #141311;
+}
+.flap-top > span,
+.flap-bottom > span {
+  display: block;
+  height: 1.04em;
+  line-height: 1.04em;
+  font-size: 1em;
+}
+.flap-bottom > span {
+  transform: translateY(-0.52em);
+}
+@keyframes flapSettle {
+  from { transform: perspective(220px) rotateX(-72deg); filter: brightness(0.55); }
+  to { transform: perspective(220px) rotateX(0deg); filter: brightness(1); }
+}
+/* Cutoff-missed rows: peach flap ink (peach on the dark board passes AA). */
+.flap-peach .flap-top > span,
+.flap-peach .flap-bottom > span {
+  color: var(--peach);
+}
+
+/* ------------------------------------------------------------------ */
+/* Live clock — mono, ticking each second, blinking colon ≤ 1 Hz.     */
+/* ------------------------------------------------------------------ */
+@keyframes colonBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.12; }
+}
+.clock-colon {
+  animation: colonBlink 1s steps(1) infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ticket — Concept D (report §5). Perforated stub, mask notches,     */
+/* barcode, rotated −1.1° — only here. The mask cuts two semicircular */
+/* notches (R 12px) on the top and bottom edges at the perforation    */
+/* line; if mask compositing is unsupported the ticket still renders  */
+/* whole, just without the notches.                                   */
+/* ------------------------------------------------------------------ */
+.ticket {
+  --stub-w: 180px;
+  --perf-x: calc(100% - var(--stub-w));
+  -webkit-mask-image:
+    radial-gradient(circle 12px at var(--perf-x) 0, transparent 11.5px, #000 12.5px),
+    radial-gradient(circle 12px at var(--perf-x) 100%, transparent 11.5px, #000 12.5px);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(circle 12px at var(--perf-x) 0, transparent 11.5px, #000 12.5px),
+    radial-gradient(circle 12px at var(--perf-x) 100%, transparent 11.5px, #000 12.5px);
+  mask-composite: intersect;
+  transform: rotate(-1.1deg);
+}
+@media (min-width: 640px) {
+  .ticket {
+    --stub-w: 260px;
+  }
+}
+.ticket-perf {
+  border-left: 2px dashed var(--rule);
+}
+.barcode {
+  height: 36px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 2px,
+    transparent 2px 5px,
+    var(--ink) 5px 6px,
+    transparent 6px 9px,
+    var(--ink) 9px 12px,
+    transparent 12px 14px,
+    var(--ink) 14px 15px,
+    transparent 15px 19px
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Modal / drawer entrance — opacity + translate only, exit faster.   */
+/* ------------------------------------------------------------------ */
 @keyframes modalEnter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .modal-enter {
-  animation: modalEnter 200ms var(--ease-out) forwards;
+  animation: modalEnter var(--motion-base) var(--ease-out) forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tactile, .modal-enter {
-    animation: none;
-    transition: none;
-    transform: none;
-  }
-}
-
+/* Range sliders — 2px-radius track, square-ish ink thumb. */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
-  border-radius: 999px;
-  background: var(--line);
+  border-radius: 2px;
+  background: var(--rule);
 }
 input[type="range"]:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--peach);
   outline-offset: 4px;
 }
 input[type="range"]::-webkit-slider-thumb {
@@ -80,27 +280,58 @@ input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--ink);
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(33, 29, 25, 0.28);
+  border: 2px solid var(--paper-raised);
   cursor: pointer;
 }
 input[type="range"]::-moz-range-thumb {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--ink);
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(33, 29, 25, 0.28);
+  border: 2px solid var(--paper-raised);
   cursor: pointer;
+}
+
+/* Pause toggle: freeze every animation in place (clock colon, flaps). */
+.motion-paused *,
+.motion-paused *::before,
+.motion-paused *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile,
+  .modal-enter,
+  .rule-draw,
+  .rise,
+  .row-in,
+  .stamp-in,
+  .flap-top,
+  .clock-colon {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .stamp {
+    transform: rotate(-3deg);
+  }
+  .ticket {
+    transform: none;
+  }
 }
 
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
-  html, body {
+  html,
+  body {
     background: #ffffff !important;
+    background-image: none !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .ticket {
+    transform: none;
   }
 }

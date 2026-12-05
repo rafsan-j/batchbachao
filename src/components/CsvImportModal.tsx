@@ -10,6 +10,11 @@ interface Props {
   onImport: (batches: BatchItem[]) => void;
 }
 
+/**
+ * CsvImportModal v2 — paper docket, ruled sections, no blur, no shadow.
+ * Parser, validation and onImport are byte-identical to v1; only the
+ * presentation changed. Primary action is peach with ink text.
+ */
 export default function CsvImportModal({ open, onClose, onImport }: Props) {
   const [rawCsv, setRawCsv] = useState(SAMPLE_TALLY_CSV);
   const [error, setError] = useState<string | null>(null);
@@ -128,24 +133,42 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter w-full max-w-2xl rounded-lg border border-line bg-surface p-6 shadow-sm space-y-4">
-        <div className="flex items-start justify-between border-b border-line pb-3">
+      <div className="modal-enter w-full max-w-2xl space-y-4 border-2 border-ink bg-paper-raised p-6">
+        <div className="flex items-start justify-between border-b-2 border-ink pb-3">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+            <FileSpreadsheet className="h-5 w-5 text-ink" strokeWidth={1.5} aria-hidden="true" />
             <div>
-              <h2 id="csv-modal-title" className="font-display text-base font-bold text-ink">TallyPrime / SalesLead CSV Drop-In</h2>
-              <p className="text-xs text-faint">Client-side Round 1 parser &amp; 8-division schema validator (zero backend calls)</p>
+              <h2 id="csv-modal-title" className="font-display text-lg font-bold text-ink">
+                TallyPrime / SalesLead CSV Drop-In
+              </h2>
+              <p className="font-mono text-[11px] text-ink-muted">
+                Client-side Round 1 parser &amp; 8-division schema validator (zero backend calls)
+              </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close CSV modal" className="tactile rounded-lg border border-line p-1.5 text-faint hover:bg-muted">
-            <X className="h-4 w-4" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close CSV modal"
+            className="tactile rounded-[2px] border border-rule p-1.5 text-ink-muted hover:bg-paper-sunk"
+          >
+            <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <label htmlFor="csv-textarea" className="font-semibold text-ink">Paste or Edit Tally/SalesLead Batch Rows</label>
-            <button type="button" onClick={() => { setRawCsv(SAMPLE_TALLY_CSV); setError(null); }} className="tactile font-semibold text-blue-700 hover:text-blue-900">
+            <label htmlFor="csv-textarea" className="font-semibold text-ink">
+              Paste or Edit Tally/SalesLead Batch Rows
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setRawCsv(SAMPLE_TALLY_CSV);
+                setError(null);
+              }}
+              className="tactile font-mono text-[11px] font-semibold text-ink underline decoration-rule underline-offset-2 hover:text-ink"
+            >
               Reset Preset CSV
             </button>
           </div>
@@ -154,24 +177,38 @@ export default function CsvImportModal({ open, onClose, onImport }: Props) {
             rows={5}
             value={rawCsv}
             onChange={(e) => setRawCsv(e.target.value)}
-            className="w-full rounded-lg border border-line bg-muted p-3 font-mono text-xs text-ink focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
+            className="w-full rounded-[2px] border border-rule bg-paper-sunk p-3 font-mono text-xs text-ink focus-visible:border-ink focus-visible:outline-none"
           />
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" role="alert">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div
+              className="flex items-center gap-2 rounded-[2px] border border-bad px-3 py-2 text-xs text-bad"
+              role="alert"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-line pt-4">
-          <span className="inline-flex items-center gap-1.5 text-xs text-faint">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Validates DTE &gt; 0 &amp; stock conservation live
+        <div className="flex items-center justify-between border-t border-rule pt-4">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
+            <CheckCircle2 className="h-3.5 w-3.5 text-good" strokeWidth={1.5} aria-hidden="true" />
+            Validates DTE &gt; 0 &amp; stock conservation live
           </span>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className="tactile rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-grey hover:bg-muted">Cancel</button>
-            <button type="button" onClick={parseAndImport} className="tactile inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover">
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import Into Queue
+            <button
+              type="button"
+              onClick={onClose}
+              className="tactile rounded-[2px] border border-rule bg-paper-raised px-3 py-1.5 text-xs font-semibold text-ink-muted hover:bg-paper-sunk"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={parseAndImport}
+              className="tactile inline-flex items-center gap-1.5 rounded-[2px] bg-peach px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-peach-hover"
+            >
+              <Upload className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> Import Into Queue
             </button>
           </div>
         </div>
