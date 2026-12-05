@@ -67,21 +67,28 @@ export default function RouteMap({
   const tilesLoadedRef = useRef(0);
   const boundsRef = useRef<[number, number][]>([]);
   const fittedRef = useRef(false);
+  const interactedRef = useRef(false);
 
-  // Fit the view to the beat — but ONLY once the container has a real
-  // size. Fitting on a 0×0 container (first paint, before the grid
-  // and fonts settle) makes Leaflet compute a world/country zoom and
-  // stick there; invalidateSize() alone never re-fits. So: gate on
-  // clientWidth/clientHeight, retry on animation frames until laid
-  // out, and re-fit from the ResizeObserver if layout shifts later.
+  // Fit the view to the beat. The first version of this gated the fit
+  // on clientWidth > 0 and then treated one fit as final — but on a
+  // fresh load the first fit runs during layout chaos (fonts swapping,
+  // grid settling) with a wrong/narrow container, producing a world
+  // zoom that then stuck forever, because invalidateSize() never
+  // re-fits and the flag blocked any correction. Reloads worked only
+  // because layout was already settled/cached. So the fit is NOT
+  // one-shot: it re-runs on every resize and on first visibility,
+  // until the user touches the map (pointer/wheel/touch). It also
+  // refuses to fit on a container narrower than 200px — a partial
+  // layout measurement must never produce a world-zoom fit.
   const fitMap = () => {
     const m = mapRef.current;
     const el = ref.current;
-    if (!m || !el || el.clientWidth === 0 || el.clientHeight === 0)
+    if (!m || !el || el.clientWidth < 200 || el.clientHeight < 100)
       return false;
+    if (interactedRef.current) return false;
     m.invalidateSize();
     const b = boundsRef.current;
-    if (b.length > 1) m.fitBounds(b, { padding: [36, 36], maxZoom: 13 });
+    if (b.length > 1) m.fitBounds(b, { padding: [48, 48], maxZoom: 13 });
     fittedRef.current = true;
     return true;
   };
@@ -118,15 +125,41 @@ export default function RouteMap({
     groupRef.current = L.layerGroup().addTo(m);
     mapRef.current = m;
 
+    // Once the user drags, scroll-zooms or touches the map, stop
+    // auto-fitting — their view is theirs. Programmatic fits (fitBounds)
+    // do not fire pointer/wheel/touch on the container, so this only
+    // ever means a real user gesture.
+    const markInteracted = () => {
+      interactedRef.current = true;
+    };
+    el.addEventListener('pointerdown', markInteracted);
+    el.addEventListener('wheel', markInteracted, { passive: true });
+    el.addEventListener('touchstart', markInteracted, { passive: true });
+
+    // Re-fit on every layout change until the user interacts — layout
+    // settling after first paint must correct a bad early fit, not
+    // leave it stuck.
     const ro = new ResizeObserver(() => {
       m.invalidateSize();
-      if (!fittedRef.current) fitMap();
+      fitMap();
     });
     ro.observe(el);
+
+    // The map usually mounts below the fold on a fresh load. When it
+    // first scrolls into view, fit it then — that is the moment the
+    // user actually looks at it.
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((en) => en.isIntersecting)) fitMap();
+    });
+    io.observe(el);
 
     return () => {
       window.clearTimeout(watchdog);
       ro.disconnect();
+      io.disconnect();
+      el.removeEventListener('pointerdown', markInteracted);
+      el.removeEventListener('wheel', markInteracted);
+      el.removeEventListener('touchstart', markInteracted);
       m.remove();
       mapRef.current = null;
       groupRef.current = null;
