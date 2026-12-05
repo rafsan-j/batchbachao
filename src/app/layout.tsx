@@ -7,6 +7,7 @@ import {
   Noto_Sans_Bengali,
 } from "next/font/google";
 import "./globals.css";
+import "leaflet/dist/leaflet.css";
 
 /**
  * v4 type system — Solari Departure Board (report §7):

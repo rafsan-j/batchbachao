@@ -294,21 +294,52 @@ textarea:focus-visible {
 }
 
 /* ------------------------------------------------------------------ */
-/* Map route draw — once, 600ms ease-out, on load. Blocked (dashed)   */
-/* legs do not draw; they are static.                                  */
+/* Leaflet dark chrome — the live map's popups, zoom control and      */
+/* attribution are white by default; restyle them to the Solari     */
+/* board so the map never flashes a white card. The tile pane itself */
+/* sits on the dark panel background while tiles load.               */
 /* ------------------------------------------------------------------ */
-@keyframes routeDraw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+.leaflet-dark .leaflet-popup-content-wrapper {
+  background: #0a0a0b;
+  color: #edebe4;
+  border: 1px solid #26272b;
+  border-radius: 6px;
+  box-shadow: none;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 12px;
 }
-.route-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: routeDraw 600ms ease-out both;
+.leaflet-dark .leaflet-popup-tip {
+  background: #0a0a0b;
+  border: 1px solid #26272b;
+  box-shadow: none;
+}
+.leaflet-dark .leaflet-popup-content {
+  margin: 10px 12px;
+  line-height: 1.5;
+}
+.leaflet-dark .leaflet-popup-close-button {
+  color: #8e8c84 !important;
+}
+.leaflet-dark .leaflet-bar a {
+  background: #0a0a0b;
+  color: #edebe4;
+  border-color: #26272b;
+}
+.leaflet-dark .leaflet-bar a:hover {
+  background: #141518;
+  color: #edebe4;
+}
+.leaflet-dark .leaflet-control-attribution {
+  background: rgba(10, 10, 11, 0.85);
+  color: #6e6c66;
+  font-size: 10px;
+}
+.leaflet-dark .leaflet-control-attribution a {
+  color: #8e8c84;
+}
+.leaflet-dark .leaflet-container {
+  background: #0a0a0b;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 /* ------------------------------------------------------------------ */
@@ -386,14 +417,10 @@ input[type="range"]::-moz-range-thumb {
   .stamp-in,
   .flap-top,
   .clock-colon,
-  .route-draw,
   .log-in {
     animation: none !important;
     transition: none !important;
     transform: none !important;
-  }
-  .route-draw {
-    stroke-dashoffset: 0 !important;
   }
   .stamp {
     transform: rotate(-3deg);
