@@ -22,10 +22,10 @@ export default function QuantileChart({ allocations }: { allocations: OutletAllo
       data: {
         labels: allocations.map((a) => a.beat),
         datasets: [
-          { label: 'Naive Censored DMS', data: allocations.map((a) => a.naivePacks), backgroundColor: '#D4D4D8', borderRadius: 4 },
-          { label: 'q10 Downside (Packs)', data: allocations.map((a) => a.q10Packs), backgroundColor: '#A1A1AA', borderRadius: 4 },
-          { label: 'Recovered P50 Demand', data: allocations.map((a) => a.p50Packs), backgroundColor: '#059669', borderRadius: 4 },
-          { label: 'Assigned (Reg + Clr)', data: allocations.map((a) => a.reg + a.clr), backgroundColor: '#2563EB', borderRadius: 4 },
+          { label: 'Naive Censored DMS', data: allocations.map((a) => a.naivePacks), backgroundColor: '#D8CFC2', borderRadius: 4 },
+          { label: 'q10 Downside (Packs)', data: allocations.map((a) => a.q10Packs), backgroundColor: '#A89A86', borderRadius: 4 },
+          { label: 'Recovered P50 Demand', data: allocations.map((a) => a.p50Packs), backgroundColor: '#047857', borderRadius: 4 },
+          { label: 'Assigned (Reg + Clr)', data: allocations.map((a) => a.reg + a.clr), backgroundColor: '#1D4ED8', borderRadius: 4 },
         ],
       },
       options: {
@@ -33,7 +33,7 @@ export default function QuantileChart({ allocations }: { allocations: OutletAllo
         maintainAspectRatio: false,
         plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
         scales: {
-          y: { beginAtZero: true, grid: { color: '#F4F4F5' }, title: { display: true, text: 'Packs', font: { size: 11 } } },
+          y: { beginAtZero: true, grid: { color: '#EFE9DD' }, title: { display: true, text: 'Packs', font: { size: 11 } } },
           x: { grid: { display: false } },
         },
       },

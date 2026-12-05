@@ -2,14 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+/* BatchBachao design tokens — Agentman App Styleguide (warm neutrals, Burnt Peach brand).
+   Single source of truth: tailwind.config.ts maps these to bg-canvas, bg-surface,
+   bg-muted, border-line, text-ink, text-grey, text-faint, bg-primary, bg-primary-soft. */
 :root {
+  --canvas: #faf7f2;
+  --surface: #ffffff;
+  --muted: #f1ebe1;
+  --line: #e5ddcf;
+  --ink: #211d19;
+  --grey: #6b6259;
+  --faint: #8a8175;
+  --primary: #cb785d;
+  --primary-hover: #b85f45;
+  --primary-soft: #f9e9e2;
+  --success: #047857;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --info: #1d4ed8;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 html, body {
-  background: #FFFFFF;
-  color: #09090B;
+  background: var(--canvas);
+  color: var(--ink);
   font-feature-settings: "cv02", "cv03", "cv04", "tnum";
   -webkit-font-smoothing: antialiased;
   scrollbar-gutter: stable;
@@ -20,27 +37,27 @@ button, a, select, input {
 }
 
 button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid #2563EB;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
+/* Press feedback is a colour change only — no scale, no rotate, no motion gimmicks. */
 .tactile {
-  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
-.tactile:active { transform: scale(0.97); }
 
 @keyframes modalEnter {
-  from { opacity: 0; transform: scale(0.96) translateY(6px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .modal-enter {
   animation: modalEnter 200ms var(--ease-out) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tactile, .tactile:active, .modal-enter {
+  .tactile, .modal-enter {
     animation: none;
     transition: none;
     transform: none;
@@ -52,10 +69,10 @@ input[type="range"] {
   appearance: none;
   height: 4px;
   border-radius: 999px;
-  background: #E4E4E7;
+  background: var(--line);
 }
 input[type="range"]:focus-visible {
-  outline: 2px solid #2563EB;
+  outline: 2px solid var(--primary);
   outline-offset: 4px;
 }
 input[type="range"]::-webkit-slider-thumb {
@@ -64,25 +81,25 @@ input[type="range"]::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #09090B;
-  border: 2px solid #FFFFFF;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  background: var(--ink);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(33, 29, 25, 0.28);
   cursor: pointer;
 }
 input[type="range"]::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #09090B;
-  border: 2px solid #FFFFFF;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  background: var(--ink);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(33, 29, 25, 0.28);
   cursor: pointer;
 }
 
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
   html, body {
-    background: #FFFFFF !important;
+    background: #ffffff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
