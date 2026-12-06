@@ -10,7 +10,7 @@
 
 ## Round 1 Submission Links
 - **Live Interactive Demo (Vercel):** `https://batchbachao-eight.vercel.app/`
-- **3-Minute Pitch Video (YouTube):** `[INSERT_YOUTUBE_PITCH_URL]`
+- **3-Minute Pitch Video (YouTube):** `https://youtu.be/5EIgtCKYHHY`
 - **7-Slide Lean Canvas Deck (Google Drive PDF):** `https://drive.google.com/file/d/16LHGbFqkc8CN89gSvB9PDYCXSQwVpizx/view?usp=drivesdk`
 
 ---
